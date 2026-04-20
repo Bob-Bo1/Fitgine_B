@@ -262,9 +262,8 @@ using (bucket_id = 'clothes-images' and storage.foldername() = auth.uid()::text)
 **触发方式**：与衣物识别相同，发布为 **HTTP POST**（如 `*.coze.site/run`），客户端使用 `Authorization: Bearer <Token>`。
 
 **输入（JSON，与 Flutter `CozeWeatherService` 一致）**  
-至少提供一种定位方式：
-- **推荐**：`latitude`、`longitude`（`double`，WGS84，由 App 内 `geolocator` 获取）
-- **可选**：`city`（`string`，用户手动选城或定位失败时的降级；若工作流只认经纬度，可忽略空 `city`）
+- **App 主路径**：仅发送 **`city`**（`string`，中文城市名，如「杭州」）。用户在衣橱天气卡手动选城，默认杭州，偏好存 `shared_preferences`（见 `WeatherCityStore`、`kWeatherCityOptions`）。
+- **可选（兼容）**：`latitude`、`longitude`（`double`）——工作流可仍支持仅经纬度查询；App 当前不再传 GPS。
 
 **输出（JSON，建议由结束节点直接返回以下扁平结构；若外层包一层 `data` / `result`，App 也会尝试解包）**
 

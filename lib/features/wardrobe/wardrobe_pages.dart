@@ -9,17 +9,19 @@ import '../../core/ai/coze_weather_service.dart';
 import '../../core/ai/garment_recognition_service.dart';
 import '../../core/ai/recognition_credentials.dart';
 import '../../core/ai/weather_credentials.dart';
-import '../../core/location/weather_location.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/supabase/supabase_credentials.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/garment.dart';
 import '../../data/models/weather_snapshot.dart';
+import '../../data/weather_city_options.dart';
 import '../../data/models/garment_recognition_result.dart';
 import '../../data/repositories/garment_repository.dart';
 import '../../shared/mock/mock_data.dart';
 import '../../shared/widgets/fitgenie_ui.dart';
 import '../../shared/widgets/garment_signed_image.dart';
+import '../../core/weather/weather_city_store.dart';
+import 'weather_city_picker_sheet.dart';
 
 enum _RecognitionPhase {
   recognizing,
@@ -65,17 +67,28 @@ class _WardrobeHomePageState extends State<WardrobeHomePage> {
   String _scene = homeScenes.first;
 
   final GarmentRepository _garmentRepository = GarmentRepository();
+  final WeatherCityStore _weatherCityStore = WeatherCityStore();
+  final CozeWeatherService _cozeWeatherService = CozeWeatherService();
   Map<String, int> _categoryCounts = <String, int>{};
   bool _categoryCountsLoading = true;
 
   WeatherSnapshot? _weatherSnapshot;
   bool _weatherLoading = true;
   String? _weatherError;
+  String _selectedCity = kDefaultWeatherCity;
 
   @override
   void initState() {
     super.initState();
-    _reloadWardrobeData();
+    _initCityAndData();
+  }
+
+  Future<void> _initCityAndData() async {
+    final String c = await _weatherCityStore.getSelectedCity();
+    if (mounted) {
+      setState(() => _selectedCity = c);
+    }
+    await _reloadWardrobeData();
   }
 
   Future<void> _reloadWardrobeData() async {
@@ -103,22 +116,15 @@ class _WardrobeHomePageState extends State<WardrobeHomePage> {
       });
     }
     try {
-      final ({double latitude, double longitude})? coords =
-          await tryGetWeatherCoordinates();
-      final CozeWeatherService svc = CozeWeatherService();
-      final WeatherSnapshot snap = coords != null
-          ? await svc.fetch(
-              latitude: coords.latitude,
-              longitude: coords.longitude,
-            )
-          : await svc.fetch(city: '北京');
+      final WeatherSnapshot snap =
+          await _cozeWeatherService.fetchForCity(_selectedCity);
       if (!mounted) {
         return;
       }
       setState(() {
         _weatherSnapshot = snap;
         _weatherLoading = false;
-        _weatherError = coords == null ? '未获取到定位，已使用默认城市天气' : null;
+        _weatherError = null;
       });
     } catch (_) {
       if (!mounted) {
@@ -130,6 +136,80 @@ class _WardrobeHomePageState extends State<WardrobeHomePage> {
         _weatherError = '天气服务暂不可用，已显示占位数据';
       });
     }
+  }
+
+  Future<void> _showCityPicker() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext ctx) {
+        return WeatherCityPickerSheet(
+          selectedCity: _selectedCity,
+          onCitySelected: (String city) async {
+            Navigator.of(ctx).pop();
+            await _weatherCityStore.setSelectedCity(city);
+            if (mounted) {
+              setState(() => _selectedCity = city);
+              await _loadWeather();
+            }
+          },
+        );
+      },
+    );
+  }
+
+  /// API 返回的地区文案与当前所选城市明显不同时，作为副标题展示。
+  String? _apiLocationSubtitle(WeatherSnapshot s) {
+    final String sel = _selectedCity.trim();
+    final String? lab = s.locationLabel?.trim();
+    if (lab == null || lab.isEmpty) {
+      return null;
+    }
+    if (lab == sel || lab.contains(sel)) {
+      return null;
+    }
+    return lab;
+  }
+
+  Widget _buildWeatherCityHeader() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: WeatherCredentials.isConfigured ? _showCityPicker : null,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: <Widget>[
+              const Text(
+                '天气 · ',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.white70,
+                ),
+              ),
+              Text(
+                _selectedCity,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              if (WeatherCredentials.isConfigured) ...<Widget>[
+                const SizedBox(width: 2),
+                const Icon(
+                  Icons.arrow_drop_down_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   String _insightBodyText() {
@@ -249,22 +329,32 @@ class _WardrobeHomePageState extends State<WardrobeHomePage> {
   Widget _buildWeatherCard() {
     if (_weatherLoading || _weatherSnapshot == null) {
       return Container(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           gradient: AppTheme.primaryGradient,
           borderRadius: BorderRadius.circular(18),
         ),
         height: 200,
-        alignment: Alignment.center,
-        child: const TDLoading(
-          size: TDLoadingSize.medium,
-          icon: TDLoadingIcon.circle,
-          iconColor: Colors.white,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _buildWeatherCityHeader(),
+            const Expanded(
+              child: Center(
+                child: TDLoading(
+                  size: TDLoadingSize.medium,
+                  icon: TDLoadingIcon.circle,
+                  iconColor: Colors.white,
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
 
     final WeatherSnapshot s = _weatherSnapshot!;
+    final String? apiSub = _apiLocationSubtitle(s);
     final List<WeatherDailyItem> days = List<WeatherDailyItem>.from(s.daily);
     while (days.length < 3) {
       days.add(
@@ -286,9 +376,10 @@ class _WardrobeHomePageState extends State<WardrobeHomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          _buildWeatherCityHeader(),
           if (_weatherError != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(top: 6, bottom: 4),
               child: Text(
                 _weatherError!,
                 style: TextStyle(
@@ -297,16 +388,20 @@ class _WardrobeHomePageState extends State<WardrobeHomePage> {
                 ),
               ),
             ),
-          if (s.locationLabel != null && s.locationLabel!.trim().isNotEmpty)
+          if (apiSub != null) ...<Widget>[
+            const SizedBox(height: 4),
             Text(
-              s.locationLabel!.trim(),
+              apiSub,
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.white.withValues(alpha: 0.85),
               ),
             ),
-          if (s.locationLabel != null && s.locationLabel!.trim().isNotEmpty)
-            const SizedBox(height: 4),
+          ],
+          if (apiSub != null || _weatherError != null)
+            const SizedBox(height: 4)
+          else
+            const SizedBox(height: 8),
           Row(
             children: <Widget>[
               Expanded(

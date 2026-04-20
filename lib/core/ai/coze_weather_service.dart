@@ -7,6 +7,8 @@ import '../weather/weather_snapshot_cache.dart';
 import 'weather_credentials.dart';
 
 /// 调用 Coze 天气工作流；带内存短时缓存与失败时回退到 [WeatherSnapshotCache]。
+///
+/// App 主路径为 [fetchForCity]（仅 `city`）。`latitude`/`longitude` 保留供工作流/调试兼容。
 class CozeWeatherService {
   CozeWeatherService();
 
@@ -16,7 +18,12 @@ class CozeWeatherService {
   static WeatherSnapshot? _memorySnapshot;
   static DateTime? _memoryAt;
 
-  /// [latitude] / [longitude] 与 [city] 至少提供一种（由工作流约定）。
+  /// 使用用户选择的城市名请求天气（POST 体仅含 `city`）。
+  Future<WeatherSnapshot> fetchForCity(String city) {
+    return fetch(city: city);
+  }
+
+  /// [city] 与 [latitude]/[longitude] 二选一即可（由 Coze 工作流约定）；App 使用 [fetchForCity]。
   Future<WeatherSnapshot> fetch({
     double? latitude,
     double? longitude,
@@ -26,7 +33,7 @@ class CozeWeatherService {
       throw StateError('Weather endpoint not configured');
     }
 
-    final String key = _locationCacheKey(
+    final String key = _cacheKeyForRequest(
       latitude: latitude,
       longitude: longitude,
       city: city,
@@ -89,16 +96,16 @@ class CozeWeatherService {
     }
   }
 
-  static String _locationCacheKey({
+  static String _cacheKeyForRequest({
     double? latitude,
     double? longitude,
     String? city,
   }) {
-    if (latitude != null && longitude != null) {
-      return 'll:${latitude.toStringAsFixed(2)}:${longitude.toStringAsFixed(2)}';
-    }
     if (city != null && city.trim().isNotEmpty) {
       return 'city:${city.trim()}';
+    }
+    if (latitude != null && longitude != null) {
+      return 'll:${latitude.toStringAsFixed(2)}:${longitude.toStringAsFixed(2)}';
     }
     return 'none';
   }

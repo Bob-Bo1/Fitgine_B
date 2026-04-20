@@ -63,8 +63,6 @@
 	<string>用于拍摄衣物照片并上传到衣橱</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>用于从相册选择衣物照片并上传</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>用于获取当地气温与天气预报，以便推荐穿搭</string>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

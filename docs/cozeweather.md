@@ -10,12 +10,11 @@
 
 ### 一、输入（HTTP POST Body，JSON）
 
-客户端会发送 **至少一种**定位信息（字段名必须一致）：
+**FitGenie App 当前实现**：只发 **`city`**（string，中文名，如 `杭州`），由用户在衣橱天气卡从预设列表选择，默认杭州。
 
-1. **优先**：`latitude`（number）、`longitude`（number），WGS84，来自手机 GPS。
-2. **降级**：若仅有 `city`（string，如「北京」「上海市」），则用城市查询天气；若同时有经纬度与城市，**以经纬度为准**查询当前位置天气。
+工作流仍可兼容：若同时收到 `latitude`/`longitude` 与 `city`，以你们 Coze 内约定为准（例如优先经纬度）；仅 `city` 时按城市名查天气即可。
 
-若 `latitude` / `longitude` 与 `city` 都缺失或无法解析，工作流应返回明确错误信息（HTTP 4xx 或业务 code），不要返回空对象。
+若既无有效 `city` 又无经纬度，应返回明确错误（HTTP 4xx 或业务 code），不要返回空对象。
 
 ### 二、输出（工作流结束节点返回的 JSON）
 
@@ -69,7 +68,7 @@
 
 ## Flutter 侧对应关系（备忘）
 
-- 请求体：`latitude`、`longitude` 或 `city`（见 `lib/core/ai/coze_weather_service.dart`）。
+- 请求体：主路径仅 `city`（`CozeWeatherService.fetchForCity`）；城市列表与默认见 `lib/data/weather_city_options.dart`，持久化见 `lib/core/weather/weather_city_store.dart`。
 - 凭证：`WEATHER_ENDPOINT`、`WEATHER_API_KEY`（见 `lib/core/ai/weather_credentials.dart`）。
 - 详细协议：`docs/develope.md` 章节 **3.2.3**。
 
@@ -93,19 +92,13 @@ https://dkffvhrhtg.coze.site/run
 - `latitude`、`longitude` 为 **数字**（JSON number），不是 `{}`。
 - `city` 为 **字符串**；若用经纬度查询，可传空字符串或不传该字段（按你工作流实际约定）。
 
-**curl 示例（请替换经纬度与 Token）**
+**curl 示例（与 App 一致：仅城市）**
 
 ```bash
 curl --location --request POST 'https://dkffvhrhtg.coze.site/run' \
   --header 'Authorization: Bearer <YOUR_TOKEN>' \
   --header 'Content-Type: application/json' \
-  --data '{"latitude":31.2304,"longitude":121.4737,"city":""}'
-```
-
-仅城市降级示例：
-
-```bash
---data '{"city":"北京"}'
+  --data '{"city":"杭州"}'
 ```
 
 ---
