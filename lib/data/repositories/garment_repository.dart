@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_credentials.dart';
+import '../../core/wardrobe/garment_constants.dart';
 import '../models/garment.dart';
 
 /// Private bucket; paths are `{user_id}/{garment_id}.{ext}`.
@@ -17,7 +18,7 @@ class GarmentRepository {
 
   final SupabaseClient? _client;
 
-  /// Returns count per category key (上装 / 裤子 / 外套 / 配饰).
+  /// Returns count per category key（衣服 / 裤子 / 外套 / 鞋 / 包）.
   Future<Map<String, int>> categoryCounts() async {
     final SupabaseClient? c = _client;
     final String? uid = c?.auth.currentUser?.id;
@@ -68,6 +69,9 @@ class GarmentRepository {
     List<String> styles = const <String>[],
     String? frequency,
     String? washStatus,
+    String? color,
+    String? material,
+    String? memberLabel,
     String? imagePath,
   }) async {
     final SupabaseClient? c = _client;
@@ -89,6 +93,9 @@ class GarmentRepository {
         styles: styles,
         frequency: frequency,
         washStatus: washStatus,
+        color: color,
+        material: material,
+        memberLabel: memberLabel,
         imagePath: imagePath,
       ).toInsertJson(),
     };
@@ -162,33 +169,28 @@ class GarmentRepository {
     await c.from('garments').delete().eq('id', garmentId).eq('user_id', uid);
   }
 
-  /// [category] 与 `garments.category` 完全一致（如 上装 / 裤子），传 null 表示全部。
+  /// [category] 与 `garments.category` 完全一致，传 null 表示全部。
+  /// [onlyWearable] 为 true 时仅返回清洗状态为 [kWearableWashStatus] 的衣物。
   Future<List<Garment>> listForCurrentUser({
     int limit = 50,
     String? category,
+    bool onlyWearable = false,
   }) async {
     final SupabaseClient? c = _client;
     final String? uid = c?.auth.currentUser?.id;
     if (c == null || uid == null) {
       return <Garment>[];
     }
-    final List<dynamic> rows;
+    dynamic query = c.from('garments').select().eq('user_id', uid);
     if (category != null && category.isNotEmpty) {
-      rows = await c
-          .from('garments')
-          .select()
-          .eq('user_id', uid)
-          .eq('category', category)
-          .order('created_at', ascending: false)
-          .limit(limit);
-    } else {
-      rows = await c
-          .from('garments')
-          .select()
-          .eq('user_id', uid)
-          .order('created_at', ascending: false)
-          .limit(limit);
+      query = query.eq('category', category);
     }
+    if (onlyWearable) {
+      query = query.eq('wash_status', kWearableWashStatus);
+    }
+    final List<dynamic> rows = await query
+        .order('created_at', ascending: false)
+        .limit(limit);
     return rows
         .whereType<Map<String, dynamic>>()
         .map(Garment.fromJson)

@@ -137,11 +137,11 @@ const List<ForecastItem> homeForecast = <ForecastItem>[
 
 const List<WardrobeCategory> wardrobeCategories = <WardrobeCategory>[
   WardrobeCategory(
-    name: '上装',
+    name: '衣服',
     count: '12件',
     icon: '👔',
     backgroundColor: Color(0xFFE8F0FE),
-    toastMessage: '已打开上装分类，展示 12 件可穿衣物',
+    toastMessage: '已打开衣服分类，展示可穿上衣类衣物',
   ),
   WardrobeCategory(
     name: '裤子',
@@ -158,12 +158,50 @@ const List<WardrobeCategory> wardrobeCategories = <WardrobeCategory>[
     toastMessage: '外套分类已高亮，适合当前温差天气',
   ),
   WardrobeCategory(
-    name: '配饰',
+    name: '鞋',
+    count: '4件',
+    icon: '👟',
+    backgroundColor: Color(0xFFF0F4FF),
+    toastMessage: '已打开鞋类分类',
+  ),
+  WardrobeCategory(
+    name: '包',
     count: '3件',
     icon: '👜',
     backgroundColor: Color(0xFFFDECEE),
-    toastMessage: '配饰分类已打开，可进入详情页查看',
+    toastMessage: '已打开包袋分类',
   ),
+];
+
+/// 添加衣物：颜色预设（可再配 TDInput 补充）。
+const List<String> garmentColorOptions = <String>[
+  '黑',
+  '白',
+  '灰',
+  '蓝',
+  '绿',
+  '红',
+  '黄',
+  '棕',
+  '米色',
+  '粉',
+  '紫',
+  '其他',
+];
+
+/// 添加衣物：材质预设。
+const List<String> garmentMaterialOptions = <String>[
+  '棉',
+  '麻',
+  '羊毛',
+  '牛仔',
+  '化纤',
+  '混纺',
+  '皮革',
+  '针织',
+  '真丝',
+  '羽绒',
+  '其他',
 ];
 
 const List<QuickEntry> quickEntries = <QuickEntry>[

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:tdesign_flutter/tdesign_flutter.dart';
 
 import '../../core/router/app_routes.dart';
+import '../../core/wardrobe/garment_constants.dart';
+import '../../core/wardrobe/outfit_slot_store.dart';
 import '../../core/weather/weather_snapshot_cache.dart';
 import '../../core/supabase/supabase_credentials.dart';
 import '../../core/theme/app_theme.dart';
@@ -33,14 +35,24 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
   }
 
   final OutfitHistoryRepository _outfitHistoryRepo = OutfitHistoryRepository();
+  final OutfitSlotStore _outfitSlotStore = OutfitSlotStore();
   List<OutfitHistoryRow> _historyRows = <OutfitHistoryRow>[];
   bool _historyLoading = false;
+  Set<String> _outfitSlots = <String>{'衣服', '裤子', '鞋'};
 
   @override
   void initState() {
     super.initState();
+    _loadOutfitSlots();
     if (SupabaseCredentials.isConfigured) {
       _loadOutfitHistory();
+    }
+  }
+
+  Future<void> _loadOutfitSlots() async {
+    final Set<String> s = await _outfitSlotStore.getSlots();
+    if (mounted) {
+      setState(() => _outfitSlots = s);
     }
   }
 
@@ -98,6 +110,16 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
                 });
                 showFitGenieToast(context, '已切换到$value');
               },
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _outfitSlots.isEmpty
+                    ? '本次组合包含：未选择'
+                    : '本次组合包含：${kGarmentCategories.where(_outfitSlots.contains).join('、')}',
+                style: const TextStyle(fontSize: 13, color: AppTheme.gray7),
+              ),
             ),
             const SizedBox(height: 12),
             _buildFilterBar(),

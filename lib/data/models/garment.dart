@@ -1,3 +1,5 @@
+import '../../core/wardrobe/garment_constants.dart';
+
 class Garment {
   const Garment({
     required this.id,
@@ -11,6 +13,9 @@ class Garment {
     this.styles = const <String>[],
     this.frequency,
     this.washStatus,
+    this.color,
+    this.material,
+    this.memberLabel,
     this.imagePath,
     this.createdAt,
   });
@@ -26,9 +31,15 @@ class Garment {
   final List<String> styles;
   final String? frequency;
   final String? washStatus;
+  final String? color;
+  final String? material;
+  final String? memberLabel;
   /// Storage object path in bucket `garment-images` (private; load via signed URL).
   final String? imagePath;
   final DateTime? createdAt;
+
+  /// 是否可作为默认穿搭候选（待清洗/送洗中排除）。
+  bool get isWearable => washStatus == kWearableWashStatus;
 
   factory Garment.fromJson(Map<String, dynamic> json) {
     return Garment(
@@ -43,6 +54,9 @@ class Garment {
       styles: _stringList(json['styles']),
       frequency: json['frequency'] as String?,
       washStatus: json['wash_status'] as String?,
+      color: json['color'] as String?,
+      material: json['material'] as String?,
+      memberLabel: json['member_label'] as String?,
       imagePath: json['image_path'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String)
@@ -71,6 +85,9 @@ class Garment {
       'styles': styles,
       if (frequency != null) 'frequency': frequency,
       if (washStatus != null) 'wash_status': washStatus,
+      if (color != null) 'color': color,
+      if (material != null) 'material': material,
+      if (memberLabel != null) 'member_label': memberLabel,
       if (imagePath != null) 'image_path': imagePath,
     };
   }

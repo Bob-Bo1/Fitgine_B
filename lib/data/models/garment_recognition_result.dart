@@ -8,10 +8,12 @@ class GarmentRecognitionResult {
     this.sizeLabel,
     this.frequency,
     this.washStatus,
+    this.color,
+    this.material,
     this.confidence,
   });
 
-  /// 与现有保存逻辑一致，如：`上装 - 休闲T恤`
+  /// 与现有保存逻辑一致，如：`衣服 - 休闲T恤`
   final String typeLine;
   final List<String> seasons;
   final List<String> styles;
@@ -19,6 +21,8 @@ class GarmentRecognitionResult {
   final String? sizeLabel;
   final String? frequency;
   final String? washStatus;
+  final String? color;
+  final String? material;
   final double? confidence;
 
   factory GarmentRecognitionResult.fromJson(Map<String, dynamic> json) {
@@ -36,7 +40,7 @@ class GarmentRecognitionResult {
           name.isNotEmpty ? '$category - $name' : category;
     }
     if (typeLine.isEmpty) {
-      typeLine = '上装 - 未命名';
+      typeLine = '衣服 - 未命名';
     }
 
     final List<String> seasons = _stringList(m['seasons'] ?? m['季节']);
@@ -52,6 +56,8 @@ class GarmentRecognitionResult {
       sizeLabel: _optString(m['size_label'] ?? m['尺寸']),
       frequency: _optString(m['frequency'] ?? m['使用频率']),
       washStatus: _optString(m['wash_status'] ?? m['清洗状态']),
+      color: _optString(m['color'] ?? m['颜色'] ?? m['colour']),
+      material: _optString(m['material'] ?? m['材质'] ?? m['面料']),
       confidence: _parseDouble(m['confidence'] ?? m['准确率']),
     );
   }

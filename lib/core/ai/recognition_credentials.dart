@@ -12,9 +12,11 @@ import 'package:flutter/services.dart';
 /// **响应（JSON，可包一层 `data` / `result`）示例**
 /// ```json
 /// {
-///   "category": "上装",
+///   "category": "衣服",
 ///   "name": "休闲T恤",
-///   "type_detail": "上装 - 休闲T恤",
+///   "type_detail": "衣服 - 休闲T恤",
+///   "color": "白",
+///   "material": "棉",
 ///   "seasons": ["夏"],
 ///   "styles": ["简约"],
 ///   "warmth": 0.55,
