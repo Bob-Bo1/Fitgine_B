@@ -1,0 +1,197 @@
+import 'dart:typed_data';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/supabase/supabase_credentials.dart';
+import '../models/garment.dart';
+
+/// Private bucket; paths are `{user_id}/{garment_id}.{ext}`.
+const String kGarmentImageBucket = 'garment-images';
+
+class GarmentRepository {
+  GarmentRepository({SupabaseClient? client})
+      : _client = client ??
+            (SupabaseCredentials.isConfigured
+                ? Supabase.instance.client
+                : null);
+
+  final SupabaseClient? _client;
+
+  /// Returns count per category key (上装 / 裤子 / 外套 / 配饰).
+  Future<Map<String, int>> categoryCounts() async {
+    final SupabaseClient? c = _client;
+    final String? uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) {
+      return <String, int>{};
+    }
+    final List<dynamic> rows =
+        await c.from('garments').select('category').eq('user_id', uid);
+    final Map<String, int> out = <String, int>{};
+    for (final dynamic row in rows) {
+      if (row is! Map<String, dynamic>) {
+        continue;
+      }
+      final String? cat = row['category'] as String?;
+      if (cat == null || cat.isEmpty) {
+        continue;
+      }
+      out[cat] = (out[cat] ?? 0) + 1;
+    }
+    return out;
+  }
+
+  Future<Garment?> getById(String garmentId) async {
+    final SupabaseClient? c = _client;
+    final String? uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) {
+      return null;
+    }
+    final Map<String, dynamic>? row = await c
+        .from('garments')
+        .select()
+        .eq('id', garmentId)
+        .eq('user_id', uid)
+        .maybeSingle();
+    if (row == null) {
+      return null;
+    }
+    return Garment.fromJson(row);
+  }
+
+  Future<Garment> insertGarment({
+    required String name,
+    required String category,
+    String? typeDetail,
+    String? sizeLabel,
+    double? warmth,
+    List<String> seasons = const <String>[],
+    List<String> styles = const <String>[],
+    String? frequency,
+    String? washStatus,
+    String? imagePath,
+  }) async {
+    final SupabaseClient? c = _client;
+    final String? uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) {
+      throw StateError('Not signed in');
+    }
+    final Map<String, dynamic> payload = <String, dynamic>{
+      'user_id': uid,
+      ...Garment(
+        id: '',
+        userId: uid,
+        name: name,
+        category: category,
+        typeDetail: typeDetail,
+        sizeLabel: sizeLabel,
+        warmth: warmth,
+        seasons: seasons,
+        styles: styles,
+        frequency: frequency,
+        washStatus: washStatus,
+        imagePath: imagePath,
+      ).toInsertJson(),
+    };
+    final Map<String, dynamic> row =
+        await c.from('garments').insert(payload).select().single();
+    return Garment.fromJson(row);
+  }
+
+  Future<void> setGarmentImagePath(String garmentId, String imagePath) async {
+    final SupabaseClient? c = _client;
+    final String? uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) {
+      throw StateError('Not signed in');
+    }
+    await c.from('garments').update(<String, dynamic>{
+      'image_path': imagePath,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', garmentId).eq('user_id', uid);
+  }
+
+  /// Uploads bytes to [storagePath] and returns the same path for storing on [Garment.imagePath].
+  Future<void> uploadGarmentImageBytes({
+    required String storagePath,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    final SupabaseClient? c = _client;
+    if (c == null) {
+      throw StateError('Supabase not configured');
+    }
+    await c.storage.from(kGarmentImageBucket).uploadBinary(
+          storagePath,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: contentType,
+            upsert: true,
+          ),
+        );
+  }
+
+  Future<String> createSignedImageUrl(
+    String storagePath, {
+    int expiresInSeconds = 3600,
+  }) async {
+    final SupabaseClient? c = _client;
+    if (c == null) {
+      throw StateError('Supabase not configured');
+    }
+    final String url = await c.storage
+        .from(kGarmentImageBucket)
+        .createSignedUrl(storagePath, expiresInSeconds);
+    return url;
+  }
+
+  Future<void> deleteGarment(String garmentId) async {
+    final SupabaseClient? c = _client;
+    final String? uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) {
+      throw StateError('Not signed in');
+    }
+    final Map<String, dynamic>? row = await c
+        .from('garments')
+        .select('image_path')
+        .eq('id', garmentId)
+        .eq('user_id', uid)
+        .maybeSingle();
+    final String? imagePath = row?['image_path'] as String?;
+    if (imagePath != null && imagePath.isNotEmpty) {
+      await c.storage.from(kGarmentImageBucket).remove(<String>[imagePath]);
+    }
+    await c.from('garments').delete().eq('id', garmentId).eq('user_id', uid);
+  }
+
+  /// [category] 与 `garments.category` 完全一致（如 上装 / 裤子），传 null 表示全部。
+  Future<List<Garment>> listForCurrentUser({
+    int limit = 50,
+    String? category,
+  }) async {
+    final SupabaseClient? c = _client;
+    final String? uid = c?.auth.currentUser?.id;
+    if (c == null || uid == null) {
+      return <Garment>[];
+    }
+    final List<dynamic> rows;
+    if (category != null && category.isNotEmpty) {
+      rows = await c
+          .from('garments')
+          .select()
+          .eq('user_id', uid)
+          .eq('category', category)
+          .order('created_at', ascending: false)
+          .limit(limit);
+    } else {
+      rows = await c
+          .from('garments')
+          .select()
+          .eq('user_id', uid)
+          .order('created_at', ascending: false)
+          .limit(limit);
+    }
+    return rows
+        .whereType<Map<String, dynamic>>()
+        .map(Garment.fromJson)
+        .toList();
+  }
+}

@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FitGenie - 衣帽库</title>
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    /* 确保iPhone屏幕容器有相对定位 */
+    .iphone-screen {
+      position: relative;
+    }
+
+    /* 确保body和html占满整个容器 */
+    html, body {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 首页特有样式 */
+    .weather-card {
+      background: linear-gradient(135deg, #0052D9 0%, #4B8BF5 100%);
+      color: var(--td-white);
+      margin: 12px;
+      padding: 20px;
+      border-radius: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .weather-card::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -20%;
+      width: 200px;
+      height: 200px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 50%;
+    }
+
+    .weather-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .weather-temp {
+      font-size: 48px;
+      font-weight: 300;
+      line-height: 1;
+    }
+
+    .weather-temp span {
+      font-size: 24px;
+    }
+
+    .weather-icon {
+      font-size: 48px;
+    }
+
+    .weather-info {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .weather-forecast {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .forecast-item {
+      text-align: center;
+    }
+
+    .forecast-day {
+      font-size: 12px;
+      opacity: 0.8;
+      margin-bottom: 4px;
+    }
+
+    .forecast-icon {
+      font-size: 20px;
+      margin: 4px 0;
+    }
+
+    .forecast-temp {
+      font-size: 13px;
+    }
+
+    /* 筛选栏 */
+    .filter-section {
+      background: var(--td-white);
+      padding: 10px 0 12px;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.03);
+    }
+
+    .filter-group {
+      padding: 0 12px;
+      margin-bottom: 10px;
+    }
+
+    .filter-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .filter-label {
+      display: block;
+      font-size: 12px;
+      color: var(--td-gray-6);
+      margin-bottom: 8px;
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .filter-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .member-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .member-filter-row .filter-tabs {
+      flex: 1;
+    }
+
+    .filter-tab {
+      flex-shrink: 0;
+      padding: 6px 14px;
+      background: var(--td-gray-2);
+      border-radius: 16px;
+      font-size: 13px;
+      color: var(--td-gray-8);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .filter-tab.active {
+      background: var(--td-primary);
+      color: var(--td-white);
+    }
+
+    .member-manage-btn {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 16px;
+      background: var(--td-primary-light);
+      color: var(--td-primary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* 分类网格 */
+    .category-section {
+      padding: 12px;
+    }
+
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .category-card {
+      background: var(--td-white);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .category-card:active {
+      transform: scale(0.98);
+    }
+
+    .category-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+
+    .category-icon.tops {
+      background: #E8F0FE;
+    }
+
+    .category-icon.bottoms {
+      background: #FEF3E7;
+    }
+
+    .category-icon.outerwear {
+      background: #E8F8F2;
+    }
+
+    .category-icon.accessories {
+      background: #FDECEE;
+    }
+
+    .category-info {
+      flex: 1;
+    }
+
+    .category-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+      margin-bottom: 4px;
+    }
+
+    .category-count {
+      font-size: 13px;
+      color: var(--td-gray-7);
+    }
+
+    .wardrobe-entry {
+      margin-top: 12px;
+      width: 100%;
+      padding: 14px 16px;
+      border: 1px solid #D6E4FF;
+      border-radius: 14px;
+      background: #F2F6FF;
+      color: var(--td-primary);
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 82, 217, 0.08);
+    }
+
+    /* 快捷入口 */
+    .quick-section {
+      padding: 0 12px 12px;
+    }
+
+    .quick-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .quick-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+    }
+
+    .quick-more {
+      font-size: 13px;
+      color: var(--td-primary);
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .quick-card {
+      background: var(--td-white);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      cursor: pointer;
+    }
+
+    .quick-card-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .quick-card-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--td-primary-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .quick-card-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--td-gray-10);
+    }
+
+    .quick-items {
+      display: flex;
+      gap: 8px;
+    }
+
+    .quick-item {
+      width: 56px;
+      height: 56px;
+      background: var(--td-gray-2);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    /* 悬浮添加按钮 */
+    /* 底部生成按钮 */
+    .generate-section {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      background: var(--td-white);
+      padding: 12px 16px calc(12px + var(--iphone-safe-bottom));
+      border-top: 0.5px solid var(--td-gray-3);
+      z-index: 90;
+      box-sizing: border-box;
+    }
+
+    .scene-tags {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .scene-tags::-webkit-scrollbar {
+      display: none;
+    }
+
+    .scene-tag {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      background: var(--td-gray-2);
+      border-radius: 16px;
+      font-size: 12px;
+      color: var(--td-gray-8);
+      cursor: pointer;
+    }
+
+    .scene-tag.active {
+      background: var(--td-primary-light);
+      color: var(--td-primary);
+    }
+
+    .generate-btn {
+      width: 100%;
+      padding: 16px;
+      background: var(--td-primary);
+      color: var(--td-white);
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .generate-btn:active {
+      background: #0044B5;
+    }
+
+    .generate-btn-icon {
+      font-size: 20px;
+    }
+
+    /* 页面内容底部留白 */
+    .page-content {
+      padding-bottom: 260px;
+    }
+
+    .insight-bar {
+      margin: 0 12px 12px;
+      padding: 12px 14px;
+      background: var(--td-white);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .insight-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+      margin-bottom: 4px;
+    }
+
+    .insight-desc {
+      font-size: 12px;
+      color: var(--td-gray-7);
+    }
+
+    .insight-tag {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--td-primary-light);
+      color: var(--td-primary);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    /* 首页响应式 */
+    @media (max-width: 420px) {
+      .weather-card {
+        margin: 8px;
+        padding: 16px;
+      }
+
+      .weather-temp {
+        font-size: 36px;
+      }
+
+      .weather-temp span {
+        font-size: 18px;
+      }
+
+      .weather-icon {
+        font-size: 36px;
+      }
+
+      .weather-info {
+        gap: 8px;
+        font-size: 12px;
+      }
+
+      .forecast-day {
+        font-size: 11px;
+      }
+
+      .forecast-icon {
+        font-size: 18px;
+      }
+
+      .forecast-temp {
+        font-size: 12px;
+      }
+
+      .category-section,
+      .quick-section {
+        padding: 8px;
+      }
+
+      .category-grid {
+        gap: 8px;
+      }
+
+      .category-card {
+        padding: 16px;
+      }
+
+      .category-icon {
+        width: 48px;
+        height: 48px;
+        font-size: 24px;
+      }
+
+      .category-name {
+        font-size: 15px;
+      }
+
+      .category-count {
+        font-size: 12px;
+      }
+
+      .quick-grid {
+        gap: 8px;
+      }
+
+      .quick-card {
+        padding: 12px;
+      }
+
+      .quick-item {
+        width: 48px;
+        height: 48px;
+        font-size: 20px;
+      }
+
+      .generate-section {
+        padding: 10px 12px calc(10px + var(--iphone-safe-bottom));
+      }
+
+      .generate-btn {
+        padding: 14px;
+        font-size: 15px;
+      }
+
+      .member-manage-btn {
+        padding: 6px 10px;
+        font-size: 11px;
+      }
+
+      .page-content {
+        padding-bottom: 248px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="iphone-frame">
+    <div class="iphone-screen">
+      <!-- 状态栏 -->
+      <div class="status-bar">
+        <span class="time">9:41</span>
+        <div class="icons">
+          <span class="signal"></span>
+          <span class="wifi"></span>
+          <div class="battery">
+            <div class="battery-level"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 页面内容 -->
+      <div class="page-content proto-page">
+        <!-- 天气卡片 -->
+        <div class="weather-card">
+          <div class="weather-main">
+            <div class="weather-temp">18<span>°C</span></div>
+            <div class="weather-icon">☀️</div>
+          </div>
+          <div class="weather-info">
+            <span>🌤️ 晴朗</span>
+            <span>💨 微风 2级</span>
+            <span>💧 湿度 45%</span>
+          </div>
+          <div class="weather-forecast">
+            <div class="forecast-item">
+              <div class="forecast-day">明天</div>
+              <div class="forecast-icon">⛅</div>
+              <div class="forecast-temp">16° / 22°</div>
+            </div>
+            <div class="forecast-item">
+              <div class="forecast-day">后天</div>
+              <div class="forecast-icon">🌧️</div>
+              <div class="forecast-temp">14° / 19°</div>
+            </div>
+            <div class="forecast-item">
+              <div class="forecast-day">周五</div>
+              <div class="forecast-icon">☁️</div>
+              <div class="forecast-temp">15° / 20°</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="insight-bar">
+          <div>
+            <div class="insight-title">今日搭配提醒</div>
+            <div class="insight-desc">早晚温差 7°C，建议优先选择可叠穿外套。</div>
+          </div>
+          <div class="insight-tag">AI 建议</div>
+        </div>
+
+        <!-- 筛选栏 -->
+        <div class="filter-section">
+          <div class="filter-group">
+            <span class="filter-label">成员</span>
+            <div class="member-filter-row">
+              <div class="filter-tabs" data-filter-group="member">
+                <div class="filter-tab active">全部成员</div>
+                <div class="filter-tab">爸爸</div>
+                <div class="filter-tab">妈妈</div>
+                <div class="filter-tab">女儿</div>
+              </div>
+              <div class="member-manage-btn" onclick="location.href='family-manage.html'">成员管理</div>
+            </div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">季节 / 场景 / 风格</span>
+            <div class="filter-tabs" data-filter-group="style">
+              <div class="filter-tab active">春季</div>
+              <div class="filter-tab">通勤</div>
+              <div class="filter-tab">周末出游</div>
+              <div class="filter-tab">简约</div>
+              <div class="filter-tab">商务</div>
+              <div class="filter-tab">运动</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分类网格 -->
+        <div class="category-section">
+          <div class="category-grid">
+            <div class="category-card" onclick="openDetail('已打开上装分类，展示 12 件可穿衣物')">
+              <div class="category-icon tops">👔</div>
+              <div class="category-info">
+                <div class="category-name">上装</div>
+                <div class="category-count">12件</div>
+              </div>
+            </div>
+            <div class="category-card" onclick="openDetail('已切换到裤子分类，支持继续按风格筛选')">
+              <div class="category-icon bottoms">👖</div>
+              <div class="category-info">
+                <div class="category-name">裤子</div>
+                <div class="category-count">8件</div>
+              </div>
+            </div>
+            <div class="category-card" onclick="openDetail('外套分类已高亮，适合当前温差天气')">
+              <div class="category-icon outerwear">🧥</div>
+              <div class="category-info">
+                <div class="category-name">外套</div>
+                <div class="category-count">5件</div>
+              </div>
+            </div>
+            <div class="category-card" onclick="openDetail('配饰分类已打开，可进入详情页查看')">
+              <div class="category-icon accessories">👜</div>
+              <div class="category-info">
+                <div class="category-name">配饰</div>
+                <div class="category-count">3件</div>
+              </div>
+            </div>
+          </div>
+          <button class="wardrobe-entry" onclick="location.href='clothes-add.html'">
+            <span>🧺</span>
+            <span>衣帽库</span>
+          </button>
+        </div>
+
+        <!-- 快捷入口 -->
+        <div class="quick-section">
+          <div class="quick-header">
+            <span class="quick-title">快捷入口</span>
+            <span class="quick-more">查看全部 ></span>
+          </div>
+          <div class="quick-grid">
+            <div class="quick-card" onclick="location.href='clothes-detail.html'">
+              <div class="quick-card-header">
+                <div class="quick-card-icon">⭐</div>
+                <span class="quick-card-title">常用衣物</span>
+              </div>
+              <div class="quick-items">
+                <div class="quick-item">👔</div>
+                <div class="quick-item">👖</div>
+                <div class="quick-item">🧥</div>
+              </div>
+            </div>
+            <div class="quick-card" onclick="showToast('已筛选出过季衣物，建议批量收纳')">
+              <div class="quick-card-header">
+                <div class="quick-card-icon" style="background: #FEF3E7;">📦</div>
+                <span class="quick-card-title">过季衣物</span>
+              </div>
+              <div class="quick-items">
+                <div class="quick-item">🧣</div>
+                <div class="quick-item">🧤</div>
+                <div class="quick-item">🧢</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部生成按钮 -->
+      <div class="generate-section">
+        <div class="scene-tags">
+          <div class="scene-tag active">今日穿搭</div>
+          <div class="scene-tag">上班通勤</div>
+          <div class="scene-tag">周末出游</div>
+          <div class="scene-tag">运动健身</div>
+          <div class="scene-tag">正式场合</div>
+        </div>
+        <button class="generate-btn" onclick="location.href='matching-create.html'">
+          <span class="generate-btn-icon">🧥</span>
+          <span>一键生成今日穿搭</span>
+        </button>
+      </div>
+
+      <div id="pageToast" class="td-toast hidden"></div>
+    </div>
+  </div>
+  <script>
+    function showToast(message) {
+      const toast = document.getElementById('pageToast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__homeToastTimer);
+      window.__homeToastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 1600);
+    }
+
+    function bindSingleSelect(selector) {
+      document.querySelectorAll(selector).forEach(group => {
+        group.querySelectorAll('[class*="tab"], [class*="entry"]').forEach(item => {
+          item.addEventListener('click', () => {
+            group.querySelectorAll('[class*="tab"], [class*="entry"]').forEach(node => node.classList.remove('active'));
+            item.classList.add('active');
+            showToast(`已切换到${item.textContent.trim()}`);
+          });
+        });
+      });
+    }
+
+    function openDetail(message) {
+      showToast(message);
+      setTimeout(() => {
+        location.href = 'clothes-detail.html';
+      }, 260);
+    }
+
+    bindSingleSelect('.filter-tabs');
+    bindSingleSelect('.scene-tags');
+  </script>
+</body>
+</html>

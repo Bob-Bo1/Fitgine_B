@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FitGenie - 3D虚拟试穿</title>
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    /* 3D试穿弹窗特有样式 */
+    body {
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .iphone-frame {
+      margin: 0;
+    }
+
+    .dialog-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .dialog-content {
+      width: 340px;
+      background: var(--td-white);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+
+    .dialog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 0.5px solid var(--td-gray-3);
+    }
+
+    .dialog-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+    }
+
+    .dialog-close {
+      width: 28px;
+      height: 28px;
+      background: var(--td-gray-2);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: var(--td-gray-7);
+      cursor: pointer;
+    }
+
+    /* 3D展示区域 */
+    .tryon-display {
+      padding: 20px;
+      background: linear-gradient(180deg, #F8F9FA 0%, #FFFFFF 100%);
+    }
+
+    .tryon-viewport {
+      width: 100%;
+      aspect-ratio: 3/4;
+      background: linear-gradient(135deg, #E8F0FE 0%, #F0F7FF 50%, #E8F0FE 100%);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 40px rgba(0, 82, 217, 0.1);
+    }
+
+    .tryon-viewport::before {
+      content: '';
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      right: 20px;
+      bottom: 20px;
+      border: 2px dashed rgba(0, 82, 217, 0.2);
+      border-radius: 12px;
+    }
+
+    .tryon-avatar {
+      font-size: 120px;
+      z-index: 1;
+      filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.1));
+    }
+
+    .tryon-clothes {
+      position: absolute;
+      font-size: 80px;
+      z-index: 2;
+      top: 45%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 5px 15px rgba(0, 0, 0, 0.1));
+    }
+
+    .tryon-hint {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: var(--td-gray-6);
+      background: rgba(255, 255, 255, 0.9);
+      padding: 6px 14px;
+      border-radius: 12px;
+      white-space: nowrap;
+    }
+
+    /* 穿搭切换 */
+    .outfit-switcher {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+    }
+
+    .outfit-switcher::-webkit-scrollbar {
+      display: none;
+    }
+
+    .outfit-thumb {
+      flex-shrink: 0;
+      width: 64px;
+      height: 64px;
+      background: var(--td-white);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    .outfit-thumb.active {
+      border-color: var(--td-primary);
+    }
+
+    /* 操作按钮 */
+    .tryon-actions {
+      display: flex;
+      gap: 12px;
+      padding: 0 20px 20px;
+    }
+
+    .tryon-btn {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tryon-btn-primary {
+      background: var(--td-primary);
+      color: var(--td-white);
+    }
+
+    .tryon-btn-primary:active {
+      background: #0044B5;
+    }
+
+    .tryon-btn-secondary {
+      background: var(--td-gray-2);
+      color: var(--td-gray-8);
+    }
+
+    .tryon-btn-secondary:active {
+      background: var(--td-gray-3);
+    }
+
+    /* 控制工具栏 */
+    .controls-bar {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      padding: 0 20px 16px;
+      border-bottom: 0.5px solid var(--td-gray-3);
+    }
+
+    .control-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: background 0.2s ease;
+    }
+
+    .control-btn:active {
+      background: var(--td-gray-2);
+    }
+
+    .control-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--td-gray-1);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .control-label {
+      font-size: 12px;
+      color: var(--td-gray-7);
+    }
+
+    /* 提示信息 */
+    .tips-section {
+      padding: 16px 20px;
+      background: var(--td-primary-light);
+      margin: 0 20px 20px;
+      border-radius: 12px;
+    }
+
+    .tips-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--td-primary);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tips-text {
+      font-size: 12px;
+      color: var(--td-gray-8);
+      line-height: 1.5;
+    }
+
+    /* 加载状态 */
+    .loading-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 10;
+    }
+
+    .loading-spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid var(--td-gray-3);
+      border-top-color: var(--td-primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      font-size: 14px;
+      color: var(--td-gray-7);
+    }
+
+    /* 响应式 */
+    @media (max-width: 420px) {
+      .dialog-content {
+        width: 300px;
+      }
+
+      .dialog-header {
+        padding: 14px 16px;
+      }
+
+      .dialog-title {
+        font-size: 16px;
+      }
+
+      .dialog-close {
+        width: 24px;
+        height: 24px;
+        font-size: 14px;
+      }
+
+      .tryon-display {
+        padding: 16px;
+      }
+
+      .tryon-avatar {
+        font-size: 96px;
+      }
+
+      .tryon-clothes {
+        font-size: 64px;
+      }
+
+      .tryon-hint {
+        font-size: 11px;
+        padding: 5px 12px;
+      }
+
+      .outfit-thumb {
+        width: 56px;
+        height: 56px;
+        font-size: 24px;
+      }
+
+      .outfit-switcher {
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .controls-bar {
+        gap: 16px;
+        padding: 0 16px 12px;
+      }
+
+      .control-btn {
+        padding: 6px 12px;
+      }
+
+      .control-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 18px;
+      }
+
+      .control-label {
+        font-size: 11px;
+      }
+
+      .tips-section {
+        padding: 12px 16px;
+        margin: 0 16px 16px;
+      }
+
+      .tips-title {
+        font-size: 12px;
+      }
+
+      .tips-text {
+        font-size: 11px;
+      }
+
+      .tryon-actions {
+        padding: 0 16px 16px;
+        gap: 10px;
+      }
+
+      .tryon-btn {
+        padding: 12px;
+        font-size: 14px;
+      }
+
+      .loading-spinner {
+        width: 40px;
+        height: 40px;
+      }
+
+      .loading-text {
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="iphone-frame">
+    <div class="iphone-screen">
+      <!-- 状态栏 -->
+      <div class="status-bar">
+        <span class="time">9:41</span>
+        <div class="icons">
+          <span class="signal"></span>
+          <span class="wifi"></span>
+          <div class="battery">
+            <div class="battery-level"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 导航栏 -->
+      <div class="nav-bar">
+        <div class="back-btn" onclick="location.href='matching-create.html'">‹</div>
+        <div class="title">智能穿搭</div>
+        <div class="right-btn"></div>
+      </div>
+
+      <!-- 页面内容 - 背景为穿搭创建页 -->
+      <div class="page-content" style="background: var(--td-gray-1); position: relative;">
+        <!-- 模拟穿搭创建页背景内容 -->
+        <div style="padding: 20px; opacity: 0.3;">
+          <div style="background: var(--td-white); border-radius: 16px; padding: 60px 20px; text-align: center;">
+            <div style="font-size: 60px; margin-bottom: 16px;">👔</div>
+            <div style="font-size: 16px; color: var(--td-gray-8);">穿搭预览区域</div>
+          </div>
+        </div>
+
+        <!-- 3D试穿弹窗 -->
+        <div class="dialog-overlay">
+          <div class="dialog-content">
+            <!-- 弹窗头部 -->
+            <div class="dialog-header">
+              <span class="dialog-title">3D虚拟试穿</span>
+              <div class="dialog-close" onclick="location.href='matching-create.html'">✕</div>
+            </div>
+
+            <!-- 控制工具栏 -->
+            <div class="controls-bar">
+              <div class="control-btn" onclick="showHint('已放大 10%')">
+                <div class="control-icon">🔍+</div>
+                <span class="control-label">放大</span>
+              </div>
+              <div class="control-btn" onclick="showHint('已缩小 10%')">
+                <div class="control-icon">🔍-</div>
+                <span class="control-label">缩小</span>
+              </div>
+              <div class="control-btn" onclick="showHint('已旋转到侧身视角')">
+                <div class="control-icon">🔄</div>
+                <span class="control-label">旋转</span>
+              </div>
+              <div class="control-btn" onclick="showHint('已截图并保存到原型流程')">
+                <div class="control-icon">📷</div>
+                <span class="control-label">截图</span>
+              </div>
+            </div>
+
+            <!-- 3D展示区域 -->
+            <div class="tryon-display">
+              <div class="tryon-viewport">
+                <div class="tryon-avatar">👤</div>
+                <div id="tryonClothes" class="tryon-clothes">👔</div>
+                <div id="tryonHint" class="tryon-hint">双指缩放 · 单指旋转</div>
+                
+                <!-- 加载状态（默认隐藏） -->
+                <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+                  <div class="loading-spinner"></div>
+                  <span class="loading-text">正在生成3D效果...</span>
+                </div>
+              </div>
+
+              <!-- 穿搭切换 -->
+              <div class="outfit-switcher">
+                <div class="outfit-thumb active">👔</div>
+                <div class="outfit-thumb">👕</div>
+                <div class="outfit-thumb">🧥</div>
+                <div class="outfit-thumb">🥼</div>
+              </div>
+            </div>
+
+            <!-- 提示信息 -->
+            <div class="tips-section">
+              <div class="tips-title">
+                <span>💡</span>
+                <span>试穿提示</span>
+              </div>
+              <div class="tips-text">
+                当前展示的是基于您的身材数据生成的虚拟试穿效果。实际穿着效果可能因体型差异略有不同。
+              </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="tryon-actions">
+              <button class="tryon-btn tryon-btn-secondary" onclick="switchOutfit()">
+                <span>🔄</span>
+                <span>切换穿搭</span>
+              </button>
+              <button class="tryon-btn tryon-btn-primary" onclick="showHint('已保存 3D 试穿效果')">
+                <span>💾</span>
+                <span>保存效果</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pageToast" class="td-toast hidden"></div>
+    </div>
+  </div>
+  <script>
+    const outfitThumbs = Array.from(document.querySelectorAll('.outfit-thumb'));
+    const tryonClothes = document.getElementById('tryonClothes');
+    const tryonHint = document.getElementById('tryonHint');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+
+    function showToast(message) {
+      const toast = document.getElementById('pageToast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__tryonToastTimer);
+      window.__tryonToastTimer = setTimeout(() => toast.classList.add('hidden'), 1600);
+    }
+
+    function showHint(message) {
+      tryonHint.textContent = message;
+      showToast(message);
+    }
+
+    function loadTryon(emoji) {
+      loadingOverlay.style.display = 'flex';
+      setTimeout(() => {
+        loadingOverlay.style.display = 'none';
+        tryonClothes.textContent = emoji;
+        showHint(`已切换试穿方案 ${emoji}`);
+      }, 800);
+    }
+
+    function switchOutfit() {
+      const currentIndex = outfitThumbs.findIndex(item => item.classList.contains('active'));
+      const nextIndex = (currentIndex + 1) % outfitThumbs.length;
+      outfitThumbs[currentIndex].classList.remove('active');
+      outfitThumbs[nextIndex].classList.add('active');
+      loadTryon(outfitThumbs[nextIndex].textContent.trim());
+    }
+
+    outfitThumbs.forEach(thumb => {
+      thumb.addEventListener('click', () => {
+        outfitThumbs.forEach(item => item.classList.remove('active'));
+        thumb.classList.add('active');
+        loadTryon(thumb.textContent.trim());
+      });
+    });
+  </script>
+</body>
+</html>

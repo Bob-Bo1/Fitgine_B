@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FitGenie - 衣物详情</title>
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    /* 衣物详情页特有样式 */
+    .image-section {
+      background: var(--td-white);
+      padding: 16px;
+    }
+
+    .image-main {
+      width: 100%;
+      aspect-ratio: 1;
+      background: linear-gradient(135deg, #F8F9FA 0%, #E8F0FE 100%);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 120px;
+      margin-bottom: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .image-main::after {
+      content: '双指缩放查看';
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: var(--td-gray-6);
+      background: rgba(255, 255, 255, 0.8);
+      padding: 4px 12px;
+      border-radius: 12px;
+    }
+
+    .image-thumbnails {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .image-thumbnails::-webkit-scrollbar {
+      display: none;
+    }
+
+    .thumbnail {
+      width: 72px;
+      height: 72px;
+      background: var(--td-gray-2);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      flex-shrink: 0;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+
+    .thumbnail.active {
+      border-color: var(--td-primary);
+    }
+
+    .thumbnail.add {
+      border: 1.5px dashed var(--td-gray-4);
+      background: var(--td-white);
+      font-size: 24px;
+      color: var(--td-gray-5);
+    }
+
+    /* 基本信息卡片 */
+    .info-section {
+      padding: 16px;
+    }
+
+    .info-card {
+      background: var(--td-white);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 12px;
+    }
+
+    .info-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .info-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+    }
+
+    .info-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: #E8F8F2;
+      border-radius: 12px;
+      font-size: 13px;
+      color: var(--td-success);
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .info-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .info-label {
+      font-size: 13px;
+      color: var(--td-gray-7);
+    }
+
+    .info-value {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--td-gray-10);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .info-icon {
+      font-size: 18px;
+    }
+
+    /* 标签区域 */
+    .tags-section {
+      padding: 0 16px 16px;
+    }
+
+    .tags-card {
+      background: var(--td-white);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .tags-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+      margin-bottom: 16px;
+    }
+
+    .tags-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .tag {
+      padding: 8px 16px;
+      background: var(--td-gray-2);
+      border-radius: 20px;
+      font-size: 14px;
+      color: var(--td-gray-8);
+    }
+
+    .tag.primary {
+      background: var(--td-primary-light);
+      color: var(--td-primary);
+    }
+
+    .tag.success {
+      background: #E8F8F2;
+      color: var(--td-success);
+    }
+
+    .tag.warning {
+      background: #FEF3E7;
+      color: var(--td-warning);
+    }
+
+    /* 使用统计 */
+    .stats-section {
+      padding: 0 16px 16px;
+    }
+
+    .stats-card {
+      background: var(--td-white);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .stats-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+      margin-bottom: 16px;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: space-around;
+      padding: 16px 0;
+      border-bottom: 0.5px solid var(--td-gray-3);
+    }
+
+    .stats-row:last-child {
+      border-bottom: none;
+    }
+
+    .stats-item {
+      text-align: center;
+    }
+
+    .stats-item-value {
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--td-primary);
+      margin-bottom: 4px;
+    }
+
+    .stats-item-label {
+      font-size: 13px;
+      color: var(--td-gray-7);
+    }
+
+    /* 搭配记录 */
+    .history-section {
+      padding: 0 16px 120px;
+    }
+
+    .history-card {
+      background: var(--td-white);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .history-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+      margin-bottom: 16px;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: var(--td-gray-1);
+      border-radius: 12px;
+    }
+
+    .history-item-date {
+      width: 48px;
+      height: 48px;
+      background: var(--td-white);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .history-item-day {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+      line-height: 1;
+    }
+
+    .history-item-month {
+      font-size: 11px;
+      color: var(--td-gray-7);
+    }
+
+    .history-item-info {
+      flex: 1;
+    }
+
+    .history-item-scene {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--td-gray-10);
+      margin-bottom: 4px;
+    }
+
+    .history-item-match {
+      font-size: 12px;
+      color: var(--td-gray-7);
+    }
+
+    /* 底部操作栏 */
+    .bottom-actions {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--td-white);
+      padding: 12px 16px calc(12px + var(--iphone-safe-bottom));
+      border-top: 0.5px solid var(--td-gray-3);
+      display: flex;
+      gap: 12px;
+      z-index: 100;
+    }
+
+    .btn-action {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .btn-edit {
+      background: var(--td-gray-2);
+      color: var(--td-gray-10);
+    }
+
+    .btn-delete {
+      background: var(--td-error);
+      color: var(--td-white);
+    }
+
+    /* 响应式 */
+    @media (max-width: 420px) {
+      .image-section,
+      .info-section {
+        padding: 12px;
+      }
+
+      .image-main {
+        font-size: 96px;
+      }
+
+      .image-main::after {
+        font-size: 11px;
+        padding: 3px 10px;
+      }
+
+      .thumbnail {
+        width: 64px;
+        height: 64px;
+        font-size: 28px;
+      }
+
+      .thumbnail.add {
+        font-size: 20px;
+      }
+
+      .info-card {
+        padding: 16px;
+      }
+
+      .info-header {
+        margin-bottom: 16px;
+      }
+
+      .info-title {
+        font-size: 16px;
+      }
+
+      .info-status {
+        padding: 5px 10px;
+        font-size: 12px;
+      }
+
+      .info-grid {
+        gap: 12px;
+      }
+
+      .info-label {
+        font-size: 12px;
+      }
+
+      .info-value {
+        font-size: 14px;
+      }
+
+      .info-icon {
+        font-size: 16px;
+      }
+
+      .tags-section,
+      .stats-section,
+      .history-section {
+        padding: 0 12px 12px;
+      }
+
+      .tags-card,
+      .stats-card,
+      .history-card {
+        padding: 16px;
+      }
+
+      .tags-title,
+      .stats-title,
+      .history-title {
+        font-size: 15px;
+        margin-bottom: 12px;
+      }
+
+      .tag {
+        padding: 6px 14px;
+        font-size: 13px;
+      }
+
+      .tags-group {
+        gap: 8px;
+      }
+
+      .stats-row {
+        padding: 12px 0;
+      }
+
+      .stats-item-value {
+        font-size: 20px;
+      }
+
+      .stats-item-label {
+        font-size: 12px;
+      }
+
+      .history-item {
+        padding: 10px;
+      }
+
+      .history-item-date {
+        width: 44px;
+        height: 44px;
+      }
+
+      .history-item-day {
+        font-size: 16px;
+      }
+
+      .history-item-month {
+        font-size: 10px;
+      }
+
+      .history-item-scene {
+        font-size: 13px;
+      }
+
+      .history-item-match {
+        font-size: 11px;
+      }
+
+      .bottom-actions {
+        padding: 10px 12px calc(10px + var(--iphone-safe-bottom));
+        gap: 10px;
+      }
+
+      .btn-action {
+        padding: 12px;
+        font-size: 14px;
+      }
+
+      .history-section {
+        padding-bottom: 100px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="iphone-frame">
+    <div class="iphone-screen">
+      <!-- 状态栏 -->
+      <div class="status-bar">
+        <span class="time">9:41</span>
+        <div class="icons">
+          <span class="signal"></span>
+          <span class="wifi"></span>
+          <div class="battery">
+            <div class="battery-level"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 导航栏 -->
+      <div class="nav-bar">
+        <div class="back-btn" onclick="location.href='home.html'">‹</div>
+        <div class="title">衣物详情</div>
+        <div class="right-btn" onclick="location.href='clothes-add.html'">编辑</div>
+      </div>
+
+      <!-- 页面内容 -->
+      <div class="page-content">
+        <!-- 图片区域 -->
+        <div class="image-section">
+          <div class="image-main" id="mainImage">👔</div>
+          <div class="image-thumbnails">
+            <div class="thumbnail active">👔</div>
+            <div class="thumbnail">🧵</div>
+            <div class="thumbnail">🏷️</div>
+            <div class="thumbnail add" onclick="showToast('可继续上传衣物细节图')">+</div>
+          </div>
+        </div>
+
+        <!-- 基本信息 -->
+        <div class="info-section">
+          <div class="info-card">
+            <div class="info-header">
+              <span class="info-title">浅蓝色商务衬衫</span>
+              <div class="info-status">
+                <span>●</span>
+                <span>可穿着</span>
+              </div>
+            </div>
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="info-label">归属人</span>
+                <div class="info-value">
+                  <span class="info-icon">👨</span>
+                  <span>爸爸</span>
+                </div>
+              </div>
+              <div class="info-item">
+                <span class="info-label">衣物类型</span>
+                <div class="info-value">
+                  <span class="info-icon">👔</span>
+                  <span>上装 - 衬衫</span>
+                </div>
+              </div>
+              <div class="info-item">
+                <span class="info-label">温暖度</span>
+                <div class="info-value">
+                  <span class="info-icon">🌡️</span>
+                  <span>3级（适中）</span>
+                </div>
+              </div>
+              <div class="info-item">
+                <span class="info-label">尺寸</span>
+                <div class="info-value">
+                  <span class="info-icon">📏</span>
+                  <span>XL / 175/92A</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 标签区域 -->
+        <div class="tags-section">
+          <div class="tags-card">
+            <div class="tags-title">标签</div>
+            <div class="tags-group">
+              <span class="tag primary">简约</span>
+              <span class="tag primary">商务</span>
+              <span class="tag success">春季</span>
+              <span class="tag success">夏季</span>
+              <span class="tag warning">高频使用</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 使用统计 -->
+        <div class="stats-section">
+          <div class="stats-card">
+            <div class="stats-title">使用统计</div>
+            <div class="stats-row">
+              <div class="stats-item">
+                <div class="stats-item-value">12</div>
+                <div class="stats-item-label">搭配次数</div>
+              </div>
+              <div class="stats-item">
+                <div class="stats-item-value">3</div>
+                <div class="stats-item-label">本月穿着</div>
+              </div>
+              <div class="stats-item">
+                <div class="stats-item-value">85%</div>
+                <div class="stats-item-label">好评率</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 搭配记录 -->
+        <div class="history-section">
+          <div class="history-card">
+            <div class="history-title">最近搭配</div>
+            <div class="history-list">
+              <div class="history-item">
+                <div class="history-item-date">
+                  <span class="history-item-day">15</span>
+                  <span class="history-item-month">4月</span>
+                </div>
+                <div class="history-item-info">
+                  <div class="history-item-scene">通勤职场穿搭</div>
+                  <div class="history-item-match">搭配：西裤 + 皮鞋 + 风衣</div>
+                </div>
+              </div>
+              <div class="history-item">
+                <div class="history-item-date">
+                  <span class="history-item-day">12</span>
+                  <span class="history-item-month">4月</span>
+                </div>
+                <div class="history-item-info">
+                  <div class="history-item-scene">商务会议穿搭</div>
+                  <div class="history-item-match">搭配：西裤 + 皮鞋 + 西装</div>
+                </div>
+              </div>
+              <div class="history-item">
+                <div class="history-item-date">
+                  <span class="history-item-day">08</span>
+                  <span class="history-item-month">4月</span>
+                </div>
+                <div class="history-item-info">
+                  <div class="history-item-scene">日常休闲穿搭</div>
+                  <div class="history-item-match">搭配：牛仔裤 + 运动鞋</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部操作栏 -->
+      <div class="bottom-actions">
+        <button class="btn-action btn-edit" onclick="location.href='clothes-add.html'">
+          <span>✏️</span>
+          <span>编辑衣物</span>
+        </button>
+        <button class="btn-action btn-delete" onclick="openDeleteDialog()">
+          <span>🗑️</span>
+          <span>删除衣物</span>
+        </button>
+      </div>
+
+      <div id="deleteMask" class="proto-mask hidden"></div>
+      <div id="deleteDialog" class="proto-modal hidden">
+        <div class="proto-modal-header">
+          <div class="proto-modal-title">确认删除衣物？</div>
+        </div>
+        <div class="proto-modal-body">删除后该衣物会从家庭衣帽库中移除，并影响已有穿搭推荐记录。</div>
+        <div class="proto-modal-actions">
+          <button class="td-btn td-btn-secondary" onclick="closeDeleteDialog()">取消</button>
+          <button class="td-btn td-btn-danger" onclick="confirmDelete()">确认删除</button>
+        </div>
+      </div>
+
+      <div id="pageToast" class="td-toast hidden"></div>
+    </div>
+  </div>
+  <script>
+    const thumbnails = document.querySelectorAll('.thumbnail:not(.add)');
+    const mainImage = document.getElementById('mainImage');
+
+    function showToast(message) {
+      const toast = document.getElementById('pageToast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__detailToastTimer);
+      window.__detailToastTimer = setTimeout(() => toast.classList.add('hidden'), 1600);
+    }
+
+    function openDeleteDialog() {
+      document.getElementById('deleteMask').classList.remove('hidden');
+      document.getElementById('deleteDialog').classList.remove('hidden');
+    }
+
+    function closeDeleteDialog() {
+      document.getElementById('deleteMask').classList.add('hidden');
+      document.getElementById('deleteDialog').classList.add('hidden');
+    }
+
+    function confirmDelete() {
+      closeDeleteDialog();
+      showToast('衣物已删除，并返回衣帽库');
+      setTimeout(() => {
+        location.href = 'home.html';
+      }, 360);
+    }
+
+    thumbnails.forEach(item => {
+      item.addEventListener('click', () => {
+        thumbnails.forEach(node => node.classList.remove('active'));
+        item.classList.add('active');
+        mainImage.textContent = item.textContent.trim();
+      });
+    });
+
+    document.getElementById('deleteMask').addEventListener('click', closeDeleteDialog);
+  </script>
+</body>
+</html>

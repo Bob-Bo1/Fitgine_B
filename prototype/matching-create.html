@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FitGenie - 智能穿搭</title>
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    /* 穿搭创建页特有样式 */
+    .scene-tabs {
+      display: flex;
+      background: var(--td-white);
+      border-bottom: 0.5px solid var(--td-gray-3);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .scene-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .scene-tab {
+      flex-shrink: 0;
+      padding: 14px 20px;
+      font-size: 14px;
+      color: var(--td-gray-7);
+      position: relative;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .scene-tab.active {
+      color: var(--td-primary);
+      font-weight: 500;
+    }
+
+    .scene-tab.active::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 20px;
+      right: 20px;
+      height: 2px;
+      background: var(--td-primary);
+      border-radius: 1px;
+    }
+
+    /* 穿搭展示区 */
+    .outfit-section {
+      padding: 20px 16px;
+    }
+
+    .outfit-card {
+      background: var(--td-white);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    .outfit-display {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 12px;
+      margin-bottom: 20px;
+      min-height: 280px;
+      padding: 20px;
+      background: linear-gradient(180deg, #F8F9FA 0%, #FFFFFF 100%);
+      border-radius: 16px;
+    }
+
+    .outfit-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .outfit-item-icon {
+      width: 80px;
+      height: 80px;
+      background: var(--td-white);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    .outfit-item-icon.large {
+      width: 100px;
+      height: 100px;
+      font-size: 50px;
+    }
+
+    .outfit-item-icon.small {
+      width: 56px;
+      height: 56px;
+      font-size: 28px;
+    }
+
+    .outfit-item-label {
+      font-size: 12px;
+      color: var(--td-gray-7);
+    }
+
+    .outfit-reason {
+      background: var(--td-primary-light);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .outfit-reason-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--td-primary);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .outfit-reason-text {
+      font-size: 14px;
+      color: var(--td-gray-8);
+      line-height: 1.6;
+    }
+
+    .outfit-weather-match {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--td-gray-1);
+      border-radius: 10px;
+    }
+
+    .weather-match-icon {
+      font-size: 24px;
+    }
+
+    .weather-match-text {
+      font-size: 13px;
+      color: var(--td-gray-8);
+    }
+
+    /* 操作按钮组 */
+    .action-section {
+      padding: 0 16px 16px;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: 14px;
+      background: var(--td-white);
+      border: 1px solid var(--td-gray-3);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .action-btn:active {
+      background: var(--td-gray-1);
+    }
+
+    .action-btn-icon {
+      font-size: 24px;
+    }
+
+    .action-btn-text {
+      font-size: 13px;
+      color: var(--td-gray-8);
+    }
+
+    .action-btn-primary {
+      background: var(--td-primary);
+      border-color: var(--td-primary);
+    }
+
+    .action-btn-primary .action-btn-text {
+      color: var(--td-white);
+    }
+
+    /* 3D试穿按钮 */
+    .tryon-btn {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, #0052D9 0%, #4B8BF5 100%);
+      color: var(--td-white);
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 82, 217, 0.3);
+    }
+
+    /* 筛选条件 */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      background: var(--td-white);
+      border-bottom: 0.5px solid var(--td-gray-3);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .filter-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-chip {
+      flex-shrink: 0;
+      padding: 6px 14px;
+      background: var(--td-gray-2);
+      border-radius: 16px;
+      font-size: 13px;
+      color: var(--td-gray-8);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .filter-chip.active {
+      background: var(--td-primary-light);
+      color: var(--td-primary);
+    }
+
+    .filter-chip-check {
+      font-size: 12px;
+    }
+
+    /* 历史记录 */
+    .history-section {
+      padding: 16px;
+      background: var(--td-white);
+      margin-top: 12px;
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .history-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+    }
+
+    .history-more {
+      font-size: 13px;
+      color: var(--td-primary);
+    }
+
+    .history-scroll {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 8px;
+    }
+
+    .history-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .history-item {
+      flex-shrink: 0;
+      width: 100px;
+      background: var(--td-gray-1);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .history-item-image {
+      width: 76px;
+      height: 76px;
+      background: var(--td-white);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      margin-bottom: 8px;
+    }
+
+    .history-item-date {
+      font-size: 12px;
+      color: var(--td-gray-7);
+    }
+
+    /* 页面内容底部留白 */
+    .page-content {
+      padding-bottom: 96px;
+      position: relative;
+    }
+
+    /* 生成中状态 */
+    .generating-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+    }
+
+    .generating-animation {
+      width: 80px;
+      height: 80px;
+      background: var(--td-primary-light);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      margin-bottom: 20px;
+      animation: bounce 1s infinite;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+
+    .generating-text {
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--td-gray-10);
+      margin-bottom: 8px;
+    }
+
+    .generating-subtext {
+      font-size: 14px;
+      color: var(--td-gray-7);
+    }
+
+    .history-actions {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--td-gray-7);
+    }
+
+    /* 响应式 */
+    @media (max-width: 420px) {
+      .scene-tab {
+        padding: 12px 16px;
+        font-size: 13px;
+      }
+
+      .scene-tab.active::after {
+        left: 16px;
+        right: 16px;
+      }
+
+      .filter-bar {
+        padding: 10px 12px;
+      }
+
+      .filter-chip {
+        padding: 5px 12px;
+        font-size: 12px;
+      }
+
+      .outfit-section {
+        padding: 16px 12px;
+      }
+
+      .outfit-card {
+        padding: 16px;
+      }
+
+      .outfit-display {
+        gap: 8px;
+        min-height: 240px;
+        padding: 16px;
+      }
+
+      .outfit-item-icon {
+        width: 64px;
+        height: 64px;
+        font-size: 32px;
+      }
+
+      .outfit-item-icon.large {
+        width: 80px;
+        height: 80px;
+        font-size: 40px;
+      }
+
+      .outfit-item-icon.small {
+        width: 48px;
+        height: 48px;
+        font-size: 24px;
+      }
+
+      .outfit-item-label {
+        font-size: 11px;
+      }
+
+      .outfit-reason {
+        padding: 12px;
+      }
+
+      .outfit-reason-title {
+        font-size: 12px;
+      }
+
+      .outfit-reason-text {
+        font-size: 13px;
+      }
+
+      .outfit-weather-match {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+
+      .weather-match-text {
+        font-size: 12px;
+      }
+
+      .action-section {
+        padding: 0 12px 12px;
+      }
+
+      .action-btn {
+        padding: 12px;
+      }
+
+      .action-btn-icon {
+        font-size: 20px;
+      }
+
+      .action-btn-text {
+        font-size: 12px;
+      }
+
+      .tryon-btn {
+        padding: 14px;
+        font-size: 14px;
+      }
+
+      .history-section {
+        padding: 12px;
+      }
+
+      .history-title {
+        font-size: 15px;
+      }
+
+      .history-item {
+        width: 88px;
+        padding: 10px;
+      }
+
+      .history-item-image {
+        width: 68px;
+        height: 68px;
+        font-size: 28px;
+      }
+
+      .history-item-date {
+        font-size: 11px;
+      }
+
+      .generating-state {
+        padding: 48px 16px;
+      }
+
+      .generating-animation {
+        width: 64px;
+        height: 64px;
+        font-size: 32px;
+      }
+
+      .generating-text {
+        font-size: 15px;
+      }
+
+      .generating-subtext {
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="iphone-frame">
+    <div class="iphone-screen">
+      <!-- 状态栏 -->
+      <div class="status-bar">
+        <span class="time">9:41</span>
+        <div class="icons">
+          <span class="signal"></span>
+          <span class="wifi"></span>
+          <div class="battery">
+            <div class="battery-level"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 导航栏 -->
+      <div class="nav-bar">
+        <div class="back-btn" onclick="location.href='home.html'">‹</div>
+        <div class="title">智能穿搭</div>
+        <div class="right-btn" onclick="showToast('已打开穿搭模板库原型')">模板</div>
+      </div>
+
+      <!-- 场景标签 -->
+      <div class="scene-tabs">
+        <div class="scene-tab active">今日推荐</div>
+        <div class="scene-tab">通勤职场</div>
+        <div class="scene-tab">休闲出游</div>
+        <div class="scene-tab">运动健身</div>
+        <div class="scene-tab">正式场合</div>
+      </div>
+
+      <!-- 筛选条件 -->
+      <div class="filter-bar">
+        <div class="filter-chip active">
+          <span class="filter-chip-check">✓</span>
+          <span>优先当季</span>
+        </div>
+        <div class="filter-chip">
+          <span>避免重复</span>
+        </div>
+        <div class="filter-chip">
+          <span>简约风格</span>
+        </div>
+        <div class="filter-chip">
+          <span>爸爸</span>
+        </div>
+      </div>
+
+      <!-- 页面内容 -->
+      <div class="page-content">
+        <!-- 穿搭展示 -->
+        <div class="outfit-section">
+          <div class="outfit-card">
+            <div class="outfit-display">
+              <div class="outfit-item">
+                <div class="outfit-item-icon">🧥</div>
+                <span class="outfit-item-label">风衣</span>
+              </div>
+              <div class="outfit-item">
+                <div class="outfit-item-icon large">👔</div>
+                <span class="outfit-item-label">衬衫</span>
+              </div>
+              <div class="outfit-item">
+                <div class="outfit-item-icon">👖</div>
+                <span class="outfit-item-label">西裤</span>
+              </div>
+              <div class="outfit-item">
+                <div class="outfit-item-icon small">👞</div>
+                <span class="outfit-item-label">皮鞋</span>
+              </div>
+            </div>
+
+            <div class="outfit-reason">
+              <div class="outfit-reason-title">
+                <span>💡</span>
+                <span>搭配理由</span>
+              </div>
+              <div class="outfit-reason-text">
+                今日气温18°C，风衣+衬衫组合保暖适中，适合通勤场景。卡其色风衣百搭，搭配浅蓝衬衫显得干练专业。
+              </div>
+            </div>
+
+            <div class="outfit-weather-match">
+              <span class="weather-match-icon">🌤️</span>
+              <span class="weather-match-text">适配天气：15°C - 22°C · 晴朗微风</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="action-section">
+          <div class="action-row">
+            <div class="action-btn" onclick="regenerateOutfit()">
+              <span class="action-btn-icon">🔄</span>
+              <span class="action-btn-text">重新生成</span>
+            </div>
+            <div class="action-btn" onclick="showToast('已保存穿搭图片到相册原型流程')">
+              <span class="action-btn-icon">💾</span>
+              <span class="action-btn-text">保存图片</span>
+            </div>
+            <div class="action-btn" onclick="showToast('已打开微信分享面板原型')">
+              <span class="action-btn-icon">📤</span>
+              <span class="action-btn-text">分享</span>
+            </div>
+          </div>
+          <button class="tryon-btn" onclick="location.href='3d-tryon.html'">
+            <span>👤</span>
+            <span>3D虚拟试穿</span>
+          </button>
+        </div>
+
+        <!-- 历史记录 -->
+        <div class="history-section">
+          <div class="history-header">
+            <span class="history-title">历史穿搭</span>
+            <span class="history-more">查看全部 ></span>
+          </div>
+          <div class="history-scroll">
+            <div class="history-item">
+              <div class="history-item-image">👔</div>
+              <div class="history-item-date">昨天</div>
+              <div class="history-actions">
+                <span>收藏</span>
+                <span>再生成</span>
+              </div>
+            </div>
+            <div class="history-item">
+              <div class="history-item-image">👕</div>
+              <div class="history-item-date">周一</div>
+              <div class="history-actions">
+                <span>删除</span>
+                <span>分享</span>
+              </div>
+            </div>
+            <div class="history-item">
+              <div class="history-item-image">🧥</div>
+              <div class="history-item-date">周日</div>
+              <div class="history-actions">
+                <span>收藏</span>
+                <span>分享</span>
+              </div>
+            </div>
+            <div class="history-item">
+              <div class="history-item-image">👔</div>
+              <div class="history-item-date">周六</div>
+              <div class="history-actions">
+                <span>删除</span>
+                <span>重试</span>
+              </div>
+            </div>
+            <div class="history-item">
+              <div class="history-item-image">👕</div>
+              <div class="history-item-date">周五</div>
+              <div class="history-actions">
+                <span>收藏</span>
+                <span>分享</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="generatingOverlay" class="proto-full-loading hidden">
+          <div class="td-loading"></div>
+          <div class="proto-full-loading-text">正在根据天气、库存和场景重新生成穿搭...</div>
+        </div>
+      </div>
+
+      <div class="proto-tabbar">
+        <a class="proto-tabbar-item" href="home.html">
+          <span class="proto-tabbar-icon">👕</span>
+          <span>衣帽库</span>
+        </a>
+        <a class="proto-tabbar-item active" href="matching-create.html">
+          <span class="proto-tabbar-icon">✨</span>
+          <span>穿搭</span>
+        </a>
+        <a class="proto-tabbar-item" href="family-manage.html">
+          <span class="proto-tabbar-icon">👨‍👩‍👧</span>
+          <span>家庭</span>
+        </a>
+      </div>
+
+      <div id="pageToast" class="td-toast hidden"></div>
+    </div>
+  </div>
+  <script>
+    const sceneTabs = document.querySelectorAll('.scene-tab');
+    const filterChips = document.querySelectorAll('.filter-chip');
+    const overlay = document.getElementById('generatingOverlay');
+    const reasonText = document.querySelector('.outfit-reason-text');
+    const weatherText = document.querySelector('.weather-match-text');
+
+    const sceneCopy = {
+      '今日推荐': {
+        reason: '系统综合 18°C 晴天、库存使用频率与爸爸的简约偏好，推荐轻通勤叠穿组合，兼顾办公室空调与早晚温差。',
+        weather: '适配天气：15°C - 22°C · 晴朗微风'
+      },
+      '通勤职场': {
+        reason: '切换到通勤场景后，优先推荐风衣、西裤与皮鞋，保证正式感并避免重复使用本周已穿搭配。',
+        weather: '适配天气：16°C - 21°C · 通勤/室内空调环境'
+      },
+      '休闲出游': {
+        reason: '休闲出游模式会降低正式度，保留舒适度更高的 T 恤、牛仔裤和轻薄外套组合。',
+        weather: '适配天气：17°C - 24°C · 周末轻户外'
+      },
+      '运动健身': {
+        reason: '运动场景优先透气和便捷更换，建议轻薄上衣搭配运动长裤，减少厚重层叠。',
+        weather: '适配天气：18°C - 23°C · 室外慢跑'
+      },
+      '正式场合': {
+        reason: '正式场合提高商务权重，优先选择衬衫、西裤和风衣，整体更稳重。',
+        weather: '适配天气：15°C - 20°C · 室内会议/晚宴'
+      }
+    };
+
+    function showToast(message) {
+      const toast = document.getElementById('pageToast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__matchToastTimer);
+      window.__matchToastTimer = setTimeout(() => toast.classList.add('hidden'), 1700);
+    }
+
+    function regenerateOutfit() {
+      overlay.classList.remove('hidden');
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        reasonText.textContent = '已重新生成一套更轻盈的搭配方案，系统优先规避本周重复外套，并保留商务感。';
+        weatherText.textContent = '适配天气：17°C - 23°C · 晴转多云';
+        showToast('已生成新的穿搭方案');
+      }, 1200);
+    }
+
+    sceneTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        sceneTabs.forEach(item => item.classList.remove('active'));
+        tab.classList.add('active');
+        const copy = sceneCopy[tab.textContent.trim()];
+        if (copy) {
+          reasonText.textContent = copy.reason;
+          weatherText.textContent = copy.weather;
+        }
+        showToast(`已切换到${tab.textContent.trim()}`);
+      });
+    });
+
+    filterChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        chip.classList.toggle('active');
+        const check = chip.querySelector('.filter-chip-check');
+        if (chip.classList.contains('active') && !check) {
+          const mark = document.createElement('span');
+          mark.className = 'filter-chip-check';
+          mark.textContent = '✓';
+          chip.insertBefore(mark, chip.firstChild);
+        }
+        if (!chip.classList.contains('active') && check) {
+          check.remove();
+        }
+      });
+    });
+
+    document.querySelectorAll('.history-item').forEach(item => {
+      item.addEventListener('click', () => {
+        showToast('已载入历史穿搭方案，可继续收藏或分享');
+      });
+    });
+  </script>
+</body>
+</html>

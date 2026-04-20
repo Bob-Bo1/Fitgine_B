@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitGenie 智能衣帽穿搭助手 - 交互原型</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+    }
+
+    /* 页面头部 */
+    .header {
+      background: linear-gradient(135deg, #0052D9 0%, #4B8BF5 100%);
+      color: white;
+      padding: 40px 20px;
+      text-align: center;
+      box-shadow: 0 4px 20px rgba(0, 82, 217, 0.3);
+    }
+
+    .header h1 {
+      font-size: 32px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .header p {
+      font-size: 16px;
+      opacity: 0.9;
+      max-width: 600px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    .header-info {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .header-info-item {
+      text-align: center;
+    }
+
+    .header-info-value {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .header-info-label {
+      font-size: 14px;
+      opacity: 0.8;
+    }
+
+    /* 导航标签 */
+    .nav-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      padding: 20px;
+      background: white;
+      border-bottom: 1px solid #e8e8e8;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    .nav-tab {
+      padding: 10px 20px;
+      background: #f5f5f5;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-weight: 500;
+    }
+
+    .nav-tab:hover {
+      background: #e8e8e8;
+    }
+
+    .nav-tab.active {
+      background: #0052D9;
+      color: white;
+    }
+
+    /* 原型展示区 */
+    .prototype-container {
+      padding: 40px 20px;
+      max-width: 1800px;
+      margin: 0 auto;
+    }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-desc {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 24px;
+    }
+
+    .section-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      background: #0052D9;
+      color: white;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .section-badge.secondary {
+      background: #00A870;
+    }
+
+    /* 手机网格布局 */
+    .phone-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 32px;
+      margin-bottom: 60px;
+    }
+
+    .phone-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .phone-label {
+      background: white;
+      padding: 12px 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+      margin-bottom: 20px;
+      text-align: center;
+      min-width: 200px;
+      max-width: 100%;
+    }
+
+    .phone-label-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 4px;
+    }
+
+    .phone-label-desc {
+      font-size: 13px;
+      color: #666;
+    }
+
+    .phone-frame-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 417px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .phone-frame-wrapper iframe {
+      width: 417px;
+      height: 876px;
+      max-width: 100%;
+      border: none;
+      border-radius: 47px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      background: #000;
+    }
+
+    /* 分类区域 */
+    .section-divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #ddd, transparent);
+      margin: 60px 0;
+    }
+
+    /* 页脚 */
+    .footer {
+      background: #1a1a1a;
+      color: white;
+      padding: 40px 20px;
+      text-align: center;
+    }
+
+    .footer p {
+      font-size: 14px;
+      opacity: 0.7;
+    }
+
+    /* 响应式 */
+    @media (max-width: 1200px) {
+      .phone-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 24px;
+      }
+    }
+
+    @media (max-width: 850px) {
+      .phone-grid {
+        grid-template-columns: 1fr;
+        gap: 32px;
+      }
+
+      .phone-frame-wrapper iframe {
+        width: 417px;
+        height: 876px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .header {
+        padding: 32px 16px;
+      }
+
+      .header h1 {
+        font-size: 24px;
+      }
+
+      .header-info {
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .nav-tabs {
+        flex-wrap: wrap;
+        padding: 16px;
+        gap: 8px;
+      }
+
+      .nav-tab {
+        flex: 1;
+        min-width: 120px;
+      }
+
+      .phone-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .prototype-container {
+        padding: 24px 12px;
+      }
+
+      .phone-frame-wrapper iframe {
+        width: 100%;
+        max-width: 417px;
+        height: 876px;
+        max-height: calc(100vw * (876 / 417));
+      }
+    }
+
+    @media (max-width: 480px) {
+      .header {
+        padding: 24px 12px;
+      }
+
+      .header h1 {
+        font-size: 20px;
+      }
+
+      .header p {
+        font-size: 14px;
+      }
+
+      .header-info-value {
+        font-size: 24px;
+      }
+
+      .phone-label {
+        padding: 10px 16px;
+      }
+    }
+
+    /* 快速导航 */
+    .quick-nav {
+      position: fixed;
+      right: 20px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      padding: 12px;
+      z-index: 1000;
+    }
+
+    .quick-nav-item {
+      display: block;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #666;
+      text-decoration: none;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      margin-bottom: 4px;
+    }
+
+    .quick-nav-item:hover {
+      background: #f5f5f5;
+      color: #0052D9;
+    }
+
+    .quick-nav-item:last-child {
+      margin-bottom: 0;
+    }
+
+    @media (max-width: 1200px) {
+      .quick-nav {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 页面头部 -->
+  <header class="header">
+    <h1>🏠 FitGenie 智能衣帽穿搭助手</h1>
+    <p>基于实时天气、用户身材/风格、使用场景，结合家庭衣帽库存，提供个性化、场景化智能穿搭建议</p>
+    <div class="header-info">
+      <div class="header-info-item">
+        <div class="header-info-value">8</div>
+        <div class="header-info-label">原型页面</div>
+      </div>
+      <div class="header-info-item">
+        <div class="header-info-value">4</div>
+        <div class="header-info-label">核心模块</div>
+      </div>
+      <div class="header-info-item">
+        <div class="header-info-value">TDesign</div>
+        <div class="header-info-label">设计规范</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 快速导航 -->
+  <nav class="quick-nav">
+    <a href="#core" class="quick-nav-item">核心页面</a>
+    <a href="#auxiliary" class="quick-nav-item">辅助页面</a>
+  </nav>
+
+  <!-- 导航标签 -->
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="scrollToSection('core', this)">核心页面 (4)</button>
+    <button class="nav-tab" onclick="scrollToSection('auxiliary', this)">辅助页面 (4)</button>
+  </div>
+
+  <!-- 原型展示区 -->
+  <main class="prototype-container">
+    <!-- 核心页面 -->
+    <section id="core">
+      <h2 class="section-title">
+        <span>核心页面</span>
+        <span class="section-badge">第一阶段</span>
+      </h2>
+      <p class="section-desc">小程序主要功能页面，包含衣帽库、穿搭生成、家庭管理等核心功能</p>
+      
+      <div class="phone-grid">
+        <!-- 1. 衣帽库页（首页） -->
+        <div class="phone-item">
+          <div class="phone-label">
+            <div class="phone-label-title">1. 衣帽库页（首页）</div>
+            <div class="phone-label-desc">home.html - 主入口、天气展示、分类浏览</div>
+          </div>
+          <div class="phone-frame-wrapper">
+            <iframe src="home.html" title="衣帽库页"></iframe>
+          </div>
+        </div>
+
+        <!-- 2. 衣帽创建页 -->
+        <div class="phone-item">
+          <div class="phone-label">
+            <div class="phone-label-title">2. 衣帽创建页</div>
+            <div class="phone-label-desc">clothes-add.html - 拍照上传、AI识别、参数编辑</div>
+          </div>
+          <div class="phone-frame-wrapper">
+            <iframe src="clothes-add.html" title="衣帽创建页"></iframe>
+          </div>
+        </div>
+
+        <!-- 3. 穿搭创建页 -->
+        <div class="phone-item">
+          <div class="phone-label">
+            <div class="phone-label-title">3. 穿搭创建页</div>
+            <div class="phone-label-desc">matching-create.html - 智能推荐、场景切换、保存分享</div>
+          </div>
+          <div class="phone-frame-wrapper">
+            <iframe src="matching-create.html" title="穿搭创建页"></iframe>
+          </div>
+        </div>
+
+        <!-- 4. 家庭管理页 -->
+        <div class="phone-item">
+          <div class="phone-label">
+            <div class="phone-label-title">4. 家庭管理页</div>
+            <div class="phone-label-desc">family-manage.html - 成员管理、权限设置、统计入口</div>
+          </div>
+          <div class="phone-frame-wrapper">
+            <iframe src="family-manage.html" title="家庭管理页"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- 辅助页面 -->
+    <section id="auxiliary">
+      <h2 class="section-title">
+        <span>辅助页面</span>
+        <span class="section-badge secondary">第二阶段</span>
+      </h2>
+      <p class="section-desc">完善功能闭环的辅助页面，包含详情查看、信息编辑、数据统计等功能</p>
+      
+      <div class="phone-grid">
+        <!-- 5. 衣物详情页 -->
+        <div class="phone-item">
+          <div class="phone-label">
+            <div class="phone-label-title">5. 衣物详情页</div>
+            <div class="phone-label-desc">clothes-detail.html - 大图展示、信息查看、使用统计</div>
+          </div>
+          <div class="phone-frame-wrapper">
+            <iframe src="clothes-detail.html" title="衣物详情页"></iframe>
+          </div>
+        </div>
+
+        <!-- 6. 成员详情页 -->
+        <div class="phone-item">
+          <div class="phone-label">
+            <div class="phone-label-title">6. 成员详情页</div>
+            <div class="phone-label-desc">family-detail.html - 信息修改、权限设置</div>
+          </div>
+          <div class="phone-frame-wrapper">
+            <iframe src="family-detail.html" title="成员详情页"></iframe>
+          </div>
+        </div>
+
+        <!-- 7. 成员穿搭统计页 -->
+        <div class="phone-item">
+          <div class="phone-label">
+            <div class="phone-label-title">7. 成员穿搭统计页</div>
+            <div class="phone-label-desc">member-stat.html - 穿搭数据、常用单品、风格偏好</div>
+          </div>
+          <div class="phone-frame-wrapper">
+            <iframe src="member-stat.html" title="成员穿搭统计页"></iframe>
+          </div>
+        </div>
+
+        <!-- 8. 3D试穿弹窗 -->
+        <div class="phone-item">
+          <div class="phone-label">
+            <div class="phone-label-title">8. 3D试穿弹窗</div>
+            <div class="phone-label-desc">3d-tryon.html - 虚拟试穿、缩放旋转、效果预览</div>
+          </div>
+          <div class="phone-frame-wrapper">
+            <iframe src="3d-tryon.html" title="3D试穿弹窗"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="footer">
+    <p>FitGenie 智能衣帽穿搭助手 · 交互原型 v1.0 · 基于 TDesign 设计规范</p>
+  </footer>
+
+  <script>
+    // 滚动到指定区域
+    function scrollToSection(sectionId, tab) {
+      const section = document.getElementById(sectionId);
+      if (section) {
+        section.scrollIntoView({ behavior: 'smooth' });
+      }
+      
+      // 更新标签状态
+      document.querySelectorAll('.nav-tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      if (tab) {
+        tab.classList.add('active');
+      }
+    }
+
+    // 监听滚动更新导航标签
+    window.addEventListener('scroll', () => {
+      const coreSection = document.getElementById('core');
+      const auxiliarySection = document.getElementById('auxiliary');
+      const scrollPosition = window.scrollY + 200;
+
+      const tabs = document.querySelectorAll('.nav-tab');
+      
+      if (auxiliarySection && scrollPosition >= auxiliarySection.offsetTop) {
+        tabs[0].classList.remove('active');
+        tabs[1].classList.add('active');
+      } else if (coreSection) {
+        tabs[1].classList.remove('active');
+        tabs[0].classList.add('active');
+      }
+    });
+  </script>
+</body>
+</html>

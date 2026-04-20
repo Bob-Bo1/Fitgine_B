@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="main.dart" type="FlutterRunConfigurationType" factoryName="Flutter">
+    <option name="additionalArgs" value="--dart-define=SUPABASE_URL=https://mdspcfmuctifqsjwecwp.supabase.co --dart-define=SUPABASE_ANON_KEY=sb_publishable_oTTzInGRucsvbF0sKKFWNQ_AZZ0_xha" />
+    <option name="filePath" value="$PROJECT_DIR$/lib/main.dart" />
+    <method v="2" />
+  </configuration>
+</component>

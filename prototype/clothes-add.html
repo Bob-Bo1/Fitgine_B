@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FitGenie - 添加衣物</title>
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    /* 添加衣物页特有样式 */
+    .page-content {
+      padding-bottom: 132px;
+      position: relative;
+    }
+
+    .step-wrap {
+      background: var(--td-white);
+      border-bottom: 0.5px solid var(--td-gray-3);
+    }
+
+    .upload-section {
+      padding: 16px;
+    }
+
+    .upload-options {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .upload-btn {
+      flex: 1;
+      padding: 16px;
+      background: var(--td-white);
+      border: 1.5px dashed var(--td-gray-4);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .upload-btn:active {
+      background: var(--td-gray-1);
+    }
+
+    .upload-btn-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--td-primary-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    .upload-btn-text {
+      font-size: 14px;
+      color: var(--td-gray-8);
+    }
+
+    .upload-batch {
+      width: 100%;
+      padding: 12px;
+      background: var(--td-gray-2);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--td-gray-8);
+      cursor: pointer;
+    }
+
+    /* 图片预览区 */
+    .preview-section {
+      padding: 0 16px 16px;
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .preview-item {
+      aspect-ratio: 1;
+      background: var(--td-gray-2);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+    }
+
+    .preview-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .preview-item.add {
+      border: 1.5px dashed var(--td-gray-4);
+      background: var(--td-white);
+      font-size: 32px;
+      color: var(--td-gray-5);
+      cursor: pointer;
+    }
+
+    .preview-item.delete {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 20px;
+      height: 20px;
+      background: rgba(0, 0, 0, 0.5);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--td-white);
+      cursor: pointer;
+    }
+
+    /* AI识别状态 */
+    .ai-status {
+      margin: 0 16px 16px;
+      padding: 16px;
+      background: var(--td-primary-light);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .ai-status-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--td-primary);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      color: var(--td-white);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
+    .ai-status-text {
+      flex: 1;
+    }
+
+    .ai-status-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--td-gray-10);
+      margin-bottom: 4px;
+    }
+
+    .ai-status-desc {
+      font-size: 13px;
+      color: var(--td-gray-7);
+    }
+
+    .ai-status.success {
+      background: #E8F8F2;
+    }
+
+    .ai-status.success .ai-status-icon {
+      background: var(--td-success);
+      animation: none;
+    }
+
+    /* 表单区域 */
+    .form-section {
+      padding: 0 16px 120px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--td-gray-10);
+      margin-bottom: 8px;
+    }
+
+    .form-required::after {
+      content: '*';
+      color: var(--td-error);
+      margin-left: 4px;
+    }
+
+    .form-select {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--td-white);
+      border: 1px solid var(--td-gray-3);
+      border-radius: 8px;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .form-select::after {
+      content: '▼';
+      font-size: 10px;
+      color: var(--td-gray-6);
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--td-white);
+      border: 1px solid var(--td-gray-3);
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .form-input:focus {
+      border-color: var(--td-primary);
+    }
+
+    /* 温暖度滑块 */
+    .warmth-slider {
+      padding: 8px 0;
+    }
+
+    .warmth-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--td-gray-6);
+    }
+
+    /* 标签选择 */
+    .tag-section {
+      margin-bottom: 20px;
+    }
+
+    .tag-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag-item {
+      padding: 6px 14px;
+      background: var(--td-gray-2);
+      border-radius: 16px;
+      font-size: 13px;
+      color: var(--td-gray-8);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tag-item.active {
+      background: var(--td-primary);
+      color: var(--td-white);
+    }
+
+    /* 细节图上传 */
+    .detail-images {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .detail-image-item {
+      width: 80px;
+      height: 80px;
+      background: var(--td-gray-2);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      color: var(--td-gray-5);
+      cursor: pointer;
+      border: 1.5px dashed var(--td-gray-4);
+    }
+
+    .detail-image-item.uploaded {
+      border: none;
+      background: var(--td-primary-light);
+    }
+
+    .field-tip {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--td-gray-6);
+    }
+
+    .accuracy-row {
+      display: flex;
+      gap: 10px;
+      margin: 0 16px 16px;
+    }
+
+    .accuracy-card {
+      flex: 1;
+      padding: 12px;
+      background: var(--td-white);
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .accuracy-value {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--td-primary);
+      margin-bottom: 4px;
+    }
+
+    .accuracy-label {
+      font-size: 12px;
+      color: var(--td-gray-7);
+    }
+
+    /* 底部保存按钮 */
+    .bottom-actions {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--td-white);
+      padding: 12px 16px calc(12px + var(--iphone-safe-bottom));
+      border-top: 0.5px solid var(--td-gray-3);
+      display: flex;
+      gap: 12px;
+      z-index: 100;
+    }
+
+    .btn-save {
+      flex: 1;
+      padding: 14px;
+      background: var(--td-primary);
+      color: var(--td-white);
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-save:disabled {
+      background: var(--td-gray-4);
+      cursor: not-allowed;
+    }
+
+    .btn-cancel {
+      padding: 14px 24px;
+      background: var(--td-gray-2);
+      color: var(--td-gray-8);
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    /* 响应式 */
+    @media (max-width: 420px) {
+      .upload-section,
+      .preview-section,
+      .form-section {
+        padding: 12px;
+      }
+
+      .upload-btn-icon {
+        width: 40px;
+        height: 40px;
+        font-size: 20px;
+      }
+
+      .upload-btn-text {
+        font-size: 13px;
+      }
+
+      .preview-item {
+        font-size: 32px;
+      }
+
+      .preview-item.add {
+        font-size: 28px;
+      }
+
+      .ai-status {
+        margin: 0 12px 12px;
+        padding: 12px;
+      }
+
+      .ai-status-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 18px;
+      }
+
+      .ai-status-title {
+        font-size: 14px;
+      }
+
+      .ai-status-desc {
+        font-size: 12px;
+      }
+
+      .form-group {
+        margin-bottom: 16px;
+      }
+
+      .form-label {
+        font-size: 13px;
+      }
+
+      .form-select,
+      .form-input {
+        padding: 10px 14px;
+        font-size: 14px;
+      }
+
+      .warmth-labels {
+        font-size: 11px;
+      }
+
+      .tag-item {
+        padding: 5px 12px;
+        font-size: 12px;
+      }
+
+      .detail-image-item {
+        width: 72px;
+        height: 72px;
+        font-size: 20px;
+      }
+
+      .bottom-actions {
+        padding: 10px 12px calc(10px + var(--iphone-safe-bottom));
+        gap: 10px;
+      }
+
+      .btn-save,
+      .btn-cancel {
+        padding: 12px;
+        font-size: 15px;
+      }
+
+      .accuracy-row {
+        margin: 0 12px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="iphone-frame">
+    <div class="iphone-screen">
+      <!-- 状态栏 -->
+      <div class="status-bar">
+        <span class="time">9:41</span>
+        <div class="icons">
+          <span class="signal"></span>
+          <span class="wifi"></span>
+          <div class="battery">
+            <div class="battery-level"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 导航栏 -->
+      <div class="nav-bar">
+        <div class="back-btn" onclick="location.href='home.html'">‹</div>
+        <div class="title">添加衣物</div>
+        <div class="right-btn" onclick="saveClothes()">完成</div>
+      </div>
+
+      <!-- 页面内容 -->
+      <div class="page-content">
+        <div class="step-wrap">
+          <div class="td-steps">
+            <div class="td-step active">
+              <div class="td-step-dot">1</div>
+              <div class="td-step-title">上传图片</div>
+            </div>
+            <div class="td-step active">
+              <div class="td-step-dot">2</div>
+              <div class="td-step-title">AI识别</div>
+            </div>
+            <div class="td-step active">
+              <div class="td-step-dot">3</div>
+              <div class="td-step-title">确认参数</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 上传选项 -->
+        <div class="upload-section">
+          <div class="upload-options">
+            <div class="upload-btn" onclick="showToast('已模拟打开相机上传流程')">
+              <div class="upload-btn-icon">📷</div>
+              <span class="upload-btn-text">拍照上传</span>
+            </div>
+            <div class="upload-btn" onclick="showToast('已模拟从相册导入 3 张图片')">
+              <div class="upload-btn-icon" style="background: #FEF3E7;">🖼️</div>
+              <span class="upload-btn-text">相册导入</span>
+            </div>
+          </div>
+          <div class="upload-batch" onclick="startRecognition()">
+            <span>📁</span>
+            <span>批量上传（最多9张）</span>
+          </div>
+        </div>
+
+        <!-- 图片预览 -->
+        <div class="preview-section">
+          <div class="preview-grid">
+            <div class="preview-item">👔</div>
+            <div class="preview-item">👕</div>
+            <div class="preview-item">🧥</div>
+            <div class="preview-item add" onclick="showToast('继续添加细节图或同款照片')">+</div>
+          </div>
+        </div>
+
+        <!-- AI识别状态 -->
+        <div class="ai-status success">
+          <div class="ai-status-icon">✓</div>
+          <div class="ai-status-text">
+            <div class="ai-status-title">AI识别完成</div>
+            <div class="ai-status-desc">已自动识别衣物属性，请核对并补充</div>
+          </div>
+        </div>
+
+        <div class="accuracy-row">
+          <div class="accuracy-card">
+            <div class="accuracy-value">92%</div>
+            <div class="accuracy-label">识别准确率</div>
+          </div>
+          <div class="accuracy-card">
+            <div class="accuracy-value">3</div>
+            <div class="accuracy-label">细节图已上传</div>
+          </div>
+        </div>
+
+        <!-- 表单区域 -->
+        <div class="form-section">
+          <!-- 归属人 -->
+          <div class="form-group">
+            <label class="form-label form-required">归属人</label>
+            <div class="form-select" data-required="true">爸爸</div>
+            <div class="field-tip">默认跟随当前切换成员，可手动修正 AI 识别归属。</div>
+          </div>
+
+          <!-- 衣物类型 -->
+          <div class="form-group">
+            <label class="form-label form-required">衣物类型</label>
+            <div class="form-select" data-required="true">上装 - 衬衫</div>
+            <div class="field-tip">支持复杂衣物识别，错误时可重新选择。</div>
+          </div>
+
+          <!-- 温暖度 -->
+          <div class="form-group">
+            <label class="form-label">温暖度</label>
+            <div class="warmth-slider">
+              <div class="td-slider">
+                <div class="td-slider-track" style="width: 60%;"></div>
+                <div class="td-slider-thumb" style="left: 60%;"></div>
+              </div>
+              <div class="warmth-labels">
+                <span>很薄</span>
+                <span>薄</span>
+                <span>适中</span>
+                <span>厚</span>
+                <span>很厚</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 尺寸 -->
+          <div class="form-group">
+            <label class="form-label">尺寸</label>
+            <input id="sizeInput" type="text" class="form-input" placeholder="请输入尺寸，如：XL、175/92A">
+          </div>
+
+          <!-- 季节标签 -->
+          <div class="tag-section">
+            <label class="form-label">季节</label>
+            <div class="tag-group">
+              <span class="tag-item">春季</span>
+              <span class="tag-item active">夏季</span>
+              <span class="tag-item">秋季</span>
+              <span class="tag-item">冬季</span>
+            </div>
+          </div>
+
+          <!-- 风格标签 -->
+          <div class="tag-section">
+            <label class="form-label">风格</label>
+            <div class="tag-group">
+              <span class="tag-item active">简约</span>
+              <span class="tag-item">商务</span>
+              <span class="tag-item">休闲</span>
+              <span class="tag-item">复古</span>
+              <span class="tag-item">运动</span>
+            </div>
+          </div>
+
+          <!-- 使用频率 -->
+          <div class="tag-section">
+            <label class="form-label">使用频率</label>
+            <div class="tag-group">
+              <span class="tag-item active">高频</span>
+              <span class="tag-item">中频</span>
+              <span class="tag-item">低频</span>
+            </div>
+          </div>
+
+          <div class="tag-section">
+            <label class="form-label">清洗状态</label>
+            <div class="tag-group">
+              <span class="tag-item active">可直接穿着</span>
+              <span class="tag-item">待清洗</span>
+              <span class="tag-item">送洗中</span>
+            </div>
+          </div>
+
+          <!-- 细节图 -->
+          <div class="form-group">
+            <label class="form-label">细节图</label>
+            <div class="detail-images">
+              <div class="detail-image-item uploaded">正面</div>
+              <div class="detail-image-item uploaded">背面</div>
+              <div class="detail-image-item">+</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="recognitionLoading" class="proto-full-loading hidden">
+          <div class="td-loading"></div>
+          <div class="proto-full-loading-text">AI 正在识别衣物类型、季节和温暖度...</div>
+        </div>
+      </div>
+
+      <!-- 底部操作按钮 -->
+      <div class="bottom-actions">
+        <button class="btn-cancel" onclick="location.href='home.html'">取消</button>
+        <button id="saveBtn" class="btn-save" onclick="saveClothes()">保存衣物</button>
+      </div>
+
+      <div id="pageToast" class="td-toast hidden"></div>
+    </div>
+  </div>
+  <script>
+    const saveBtn = document.getElementById('saveBtn');
+    const sizeInput = document.getElementById('sizeInput');
+    const requiredFields = Array.from(document.querySelectorAll('[data-required="true"]'));
+    const tagGroups = Array.from(document.querySelectorAll('.tag-group'));
+    const loading = document.getElementById('recognitionLoading');
+
+    function showToast(message) {
+      const toast = document.getElementById('pageToast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__addToastTimer);
+      window.__addToastTimer = setTimeout(() => toast.classList.add('hidden'), 1700);
+    }
+
+    function updateSaveState() {
+      const ok = requiredFields.every(field => field.textContent.trim()) && sizeInput.value.trim().length > 0;
+      saveBtn.disabled = !ok;
+    }
+
+    function startRecognition() {
+      loading.classList.remove('hidden');
+      showToast('正在批量识别中');
+      setTimeout(() => {
+        loading.classList.add('hidden');
+        showToast('AI 已完成批量识别，请确认属性');
+      }, 1200);
+    }
+
+    function saveClothes() {
+      if (saveBtn.disabled) {
+        showToast('请先补充必填信息');
+        return;
+      }
+      showToast('衣物已保存到家庭衣帽库');
+      setTimeout(() => {
+        location.href = 'clothes-detail.html';
+      }, 360);
+    }
+
+    requiredFields.forEach(field => {
+      field.addEventListener('click', () => {
+        showToast(`已选择 ${field.textContent.trim()}`);
+      });
+    });
+
+    tagGroups.forEach(group => {
+      group.querySelectorAll('.tag-item').forEach(tag => {
+        tag.addEventListener('click', () => {
+          group.querySelectorAll('.tag-item').forEach(item => item.classList.remove('active'));
+          tag.classList.add('active');
+        });
+      });
+    });
+
+    sizeInput.value = 'XL / 175/92A';
+    sizeInput.addEventListener('input', updateSaveState);
+    updateSaveState();
+  </script>
+</body>
+</html>

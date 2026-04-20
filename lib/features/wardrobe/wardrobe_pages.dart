@@ -1,0 +1,2757 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tdesign_flutter/tdesign_flutter.dart';
+
+import '../../core/ai/coze_weather_service.dart';
+import '../../core/ai/garment_recognition_service.dart';
+import '../../core/ai/recognition_credentials.dart';
+import '../../core/ai/weather_credentials.dart';
+import '../../core/location/weather_location.dart';
+import '../../core/router/app_routes.dart';
+import '../../core/supabase/supabase_credentials.dart';
+import '../../core/theme/app_theme.dart';
+import '../../data/models/garment.dart';
+import '../../data/models/weather_snapshot.dart';
+import '../../data/models/garment_recognition_result.dart';
+import '../../data/repositories/garment_repository.dart';
+import '../../shared/mock/mock_data.dart';
+import '../../shared/widgets/fitgenie_ui.dart';
+import '../../shared/widgets/garment_signed_image.dart';
+
+enum _RecognitionPhase {
+  recognizing,
+  succeeded,
+  failed,
+  manualNoEndpoint,
+}
+
+enum _AddClothesStepVisual {
+  /// 尚未到达：灰底灰字
+  upcoming,
+
+  /// 当前步骤：品牌色强调
+  current,
+
+  /// 已完成：品牌色（圆点与「当前」同风格，文案略轻）
+  done,
+}
+
+String? _matchOptionLabel(String raw, List<String> options) {
+  final String s = raw.trim();
+  if (s.isEmpty) {
+    return null;
+  }
+  for (final String o in options) {
+    if (o == s || o.contains(s) || s.contains(o)) {
+      return o;
+    }
+  }
+  return null;
+}
+
+class WardrobeHomePage extends StatefulWidget {
+  const WardrobeHomePage({super.key});
+
+  @override
+  State<WardrobeHomePage> createState() => _WardrobeHomePageState();
+}
+
+class _WardrobeHomePageState extends State<WardrobeHomePage> {
+  String _member = memberOptions.first;
+  String _filter = homeFilterOptions.first;
+  String _scene = homeScenes.first;
+
+  final GarmentRepository _garmentRepository = GarmentRepository();
+  Map<String, int> _categoryCounts = <String, int>{};
+  bool _categoryCountsLoading = true;
+
+  WeatherSnapshot? _weatherSnapshot;
+  bool _weatherLoading = true;
+  String? _weatherError;
+
+  @override
+  void initState() {
+    super.initState();
+    _reloadWardrobeData();
+  }
+
+  Future<void> _reloadWardrobeData() async {
+    await Future.wait<void>(<Future<void>>[
+      _loadCategoryCounts(),
+      _loadWeather(),
+    ]);
+  }
+
+  Future<void> _loadWeather() async {
+    if (!WeatherCredentials.isConfigured) {
+      if (mounted) {
+        setState(() {
+          _weatherSnapshot = WeatherSnapshot.fallbackMock();
+          _weatherLoading = false;
+          _weatherError = null;
+        });
+      }
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _weatherLoading = true;
+        _weatherError = null;
+      });
+    }
+    try {
+      final ({double latitude, double longitude})? coords =
+          await tryGetWeatherCoordinates();
+      final CozeWeatherService svc = CozeWeatherService();
+      final WeatherSnapshot snap = coords != null
+          ? await svc.fetch(
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+            )
+          : await svc.fetch(city: '北京');
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _weatherSnapshot = snap;
+        _weatherLoading = false;
+        _weatherError = coords == null ? '未获取到定位，已使用默认城市天气' : null;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _weatherSnapshot = WeatherSnapshot.fallbackMock();
+        _weatherLoading = false;
+        _weatherError = '天气服务暂不可用，已显示占位数据';
+      });
+    }
+  }
+
+  String _insightBodyText() {
+    final WeatherSnapshot? s = _weatherSnapshot;
+    if (s == null || _weatherLoading) {
+      return '加载中…';
+    }
+    final String? t = s.insightText?.trim();
+    if (t != null && t.isNotEmpty) {
+      return t;
+    }
+    return weatherInsightClientFallback(s.currentTempC ?? s.temperatureForAi);
+  }
+
+  Future<void> _loadCategoryCounts() async {
+    if (!SupabaseCredentials.isConfigured) {
+      if (mounted) {
+        setState(() => _categoryCountsLoading = false);
+      }
+      return;
+    }
+    try {
+      final Map<String, int> next = await _garmentRepository.categoryCounts();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _categoryCounts = next;
+        _categoryCountsLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _categoryCountsLoading = false);
+    }
+  }
+
+  String _categoryCountLabel(WardrobeCategory item) {
+    if (!SupabaseCredentials.isConfigured) {
+      return item.count;
+    }
+    if (_categoryCountsLoading) {
+      return '…';
+    }
+    final int n = _categoryCounts[item.name] ?? 0;
+    return '$n件';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FitGeniePageScaffold(
+      title: SupabaseCredentials.isConfigured ? '衣橱' : null,
+      rightAction: SupabaseCredentials.isConfigured
+          ? IconButton(
+              icon: const Icon(Icons.logout_rounded, size: 22),
+              color: AppTheme.gray10,
+              tooltip: '退出登录',
+              onPressed: () async {
+                await Supabase.instance.client.auth.signOut();
+              },
+            )
+          : null,
+      body: Stack(
+        children: <Widget>[
+          RefreshIndicator(
+            color: AppTheme.brand,
+            onRefresh: _reloadWardrobeData,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 220),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _buildWeatherCard(),
+                  const SizedBox(height: 12),
+                  _buildInsightBar(),
+                  const SizedBox(height: 12),
+                  _buildFilterPanel(),
+                  const SizedBox(height: 12),
+                  _buildCategoryGrid(),
+                  const SizedBox(height: 12),
+                  _buildQuickEntries(),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      bottomBar: BottomActionContainer(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SelectableTagRow(
+              labels: homeScenes,
+              selectedLabel: _scene,
+              onSelect: (String value) {
+                setState(() => _scene = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            TDButton(
+              text: '一键生成今日穿搭',
+              size: TDButtonSize.large,
+              isBlock: true,
+              theme: TDButtonTheme.primary,
+              onTap: () {
+                Navigator.of(context).pushNamed(AppRoutes.matchingCreate);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeatherCard() {
+    if (_weatherLoading || _weatherSnapshot == null) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          gradient: AppTheme.primaryGradient,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        height: 200,
+        alignment: Alignment.center,
+        child: const TDLoading(
+          size: TDLoadingSize.medium,
+          icon: TDLoadingIcon.circle,
+          iconColor: Colors.white,
+        ),
+      );
+    }
+
+    final WeatherSnapshot s = _weatherSnapshot!;
+    final List<WeatherDailyItem> days = List<WeatherDailyItem>.from(s.daily);
+    while (days.length < 3) {
+      days.add(
+        const WeatherDailyItem(
+          dayLabel: '—',
+          iconEmoji: '⛅',
+          tempRangeText: '--',
+        ),
+      );
+    }
+    final List<WeatherDailyItem> rowDays = days.take(3).toList();
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: AppTheme.primaryGradient,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (_weatherError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                _weatherError!,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.white.withValues(alpha: 0.85),
+                ),
+              ),
+            ),
+          if (s.locationLabel != null && s.locationLabel!.trim().isNotEmpty)
+            Text(
+              s.locationLabel!.trim(),
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+          if (s.locationLabel != null && s.locationLabel!.trim().isNotEmpty)
+            const SizedBox(height: 4),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  s.currentTempC != null
+                      ? '${s.currentTempC!.round()}°C'
+                      : '--°C',
+                  style: const TextStyle(
+                    fontSize: 48,
+                    fontWeight: FontWeight.w300,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              Text(
+                s.conditionEmoji ?? '☀️',
+                style: const TextStyle(fontSize: 42),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: <Widget>[
+              Text(
+                '🌤️ ${s.conditionText ?? '—'}',
+                style: const TextStyle(fontSize: 14, color: Colors.white),
+              ),
+              if (s.windText != null && s.windText!.trim().isNotEmpty)
+                Text(
+                  '💨 ${s.windText!.trim()}',
+                  style: const TextStyle(fontSize: 14, color: Colors.white),
+                ),
+              if (s.humidityPercent != null)
+                Text(
+                  '💧 湿度 ${s.humidityPercent}%',
+                  style: const TextStyle(fontSize: 14, color: Colors.white),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.2)),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: rowDays
+                .map(
+                  (WeatherDailyItem item) => Column(
+                    children: <Widget>[
+                      Text(
+                        item.dayLabel,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white70,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.iconEmoji,
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.tempRangeText,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInsightBar() {
+    return SurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  '今日搭配提醒',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.gray10,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _insightBodyText(),
+                  style: const TextStyle(fontSize: 12, color: AppTheme.gray7),
+                ),
+              ],
+            ),
+          ),
+          const TDTag(
+            'AI 建议',
+            theme: TDTagTheme.primary,
+            isLight: true,
+            shape: TDTagShape.round,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterPanel() {
+    return SurfaceCard(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            '成员',
+            style: TextStyle(fontSize: 12, color: AppTheme.gray7),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: SelectableTagRow(
+                  labels: memberOptions,
+                  selectedLabel: _member,
+                  onSelect: (String value) {
+                    setState(() => _member = value);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              TDButton(
+                text: '成员管理',
+                type: TDButtonType.outline,
+                theme: TDButtonTheme.primary,
+                size: TDButtonSize.small,
+                onTap: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.familyManage),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            '季节 / 场景 / 风格',
+            style: TextStyle(fontSize: 12, color: AppTheme.gray7),
+          ),
+          const SizedBox(height: 8),
+          SelectableTagRow(
+            labels: homeFilterOptions,
+            selectedLabel: _filter,
+            onSelect: (String value) {
+              setState(() => _filter = value);
+              showFitGenieToast(context, '已切换到$value');
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryGrid() {
+    return Column(
+      children: <Widget>[
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.45,
+          ),
+          itemCount: wardrobeCategories.length,
+          itemBuilder: (BuildContext context, int index) {
+            final WardrobeCategory item = wardrobeCategories[index];
+            return InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                if (!SupabaseCredentials.isConfigured) {
+                  showFitGenieToast(context, '请先配置 Supabase 后再查看分类衣物');
+                  return;
+                }
+                Navigator.of(context)
+                    .pushNamed(
+                      AppRoutes.wardrobeLibrary,
+                      arguments: item.name,
+                    )
+                    .then((_) => _reloadWardrobeData());
+              },
+              child: SurfaceCard(
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: item.backgroundColor,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        item.icon,
+                        style: const TextStyle(fontSize: 28),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            item.name,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.gray10,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _categoryCountLabel(item),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.gray7,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        TDButton(
+          text: '衣帽库',
+          type: TDButtonType.outline,
+          theme: TDButtonTheme.primary,
+          size: TDButtonSize.large,
+          isBlock: true,
+          iconWidget: const Text('🧺', style: TextStyle(fontSize: 18)),
+          onTap: () => Navigator.of(context)
+              .pushNamed(AppRoutes.wardrobeLibrary)
+              .then((_) => _reloadWardrobeData()),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickEntries() {
+    return Column(
+      children: <Widget>[
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: SectionTitleRow(
+            title: '快捷入口',
+            trailing: Text(
+              '查看全部 >',
+              style: TextStyle(fontSize: 13, color: AppTheme.brand),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: quickEntries
+              .map(
+                (QuickEntry item) => Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: item == quickEntries.first ? 6 : 0,
+                      left: item == quickEntries.last ? 6 : 0,
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        showFitGenieToast(context, item.toastMessage);
+                        if (item.title == '常用衣物') {
+                          Navigator.of(
+                            context,
+                          ).pushNamed(AppRoutes.clothesDetail);
+                        }
+                      },
+                      child: SurfaceCard(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: item.iconBackground,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    item.icon,
+                                    style: const TextStyle(fontSize: 16),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    item.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppTheme.gray10,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 8,
+                              children: item.items
+                                  .map(
+                                    (String emoji) => Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.gray1,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        emoji,
+                                        style: const TextStyle(fontSize: 20),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+      ],
+    );
+  }
+}
+
+class AddClothesPage extends StatefulWidget {
+  const AddClothesPage({super.key});
+
+  @override
+  State<AddClothesPage> createState() => _AddClothesPageState();
+}
+
+class _AddClothesPageState extends State<AddClothesPage> {
+  final TextEditingController _sizeController = TextEditingController(
+    text: 'XL / 175/92A',
+  );
+
+  final Set<String> _selectedSeasons = <String>{'夏季'};
+  final Set<String> _selectedStyles = <String>{'简约'};
+  final Set<String> _selectedFrequency = <String>{'高频'};
+  final Set<String> _selectedWashStatus = <String>{'可直接穿着'};
+
+  double _warmth = 0.6;
+
+  static const List<String> _typePresets = <String>[
+    '上装 - 衬衫',
+    '裤子 - 西裤',
+    '外套 - 风衣',
+    '配饰 - 腰带',
+  ];
+  int _typePresetIndex = 0;
+  /// 识别结果覆盖预设；用户再点「衣物类型」切换预设时会清空。
+  String? _aiTypeLine;
+  String get _clothingTypeLine =>
+      (_aiTypeLine != null && _aiTypeLine!.trim().isNotEmpty)
+          ? _aiTypeLine!.trim()
+          : _typePresets[_typePresetIndex];
+
+  final GarmentRepository _garmentRepository = GarmentRepository();
+  final GarmentRecognitionService _recognitionService = GarmentRecognitionService();
+  final ImagePicker _imagePicker = ImagePicker();
+  XFile? _pickedImage;
+  Uint8List? _previewBytes;
+
+  /// 与主图、识别接口相关的 UI 状态（不再固定显示「AI 已完成」）。
+  _RecognitionPhase _recognitionPhase = _RecognitionPhase.manualNoEndpoint;
+  String? _recognitionError;
+  double? _lastRecognitionConfidence;
+
+  @override
+  void dispose() {
+    _sizeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FitGeniePageScaffold(
+      title: '添加衣物',
+      showBack: true,
+      rightText: '完成',
+      onRightTap: _saveClothes,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 128),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _buildSteps(),
+            const SizedBox(height: 12),
+            _buildUploadPanel(),
+            const SizedBox(height: 12),
+            _buildPreviewGrid(),
+            const SizedBox(height: 12),
+            _buildRecognitionState(),
+            const SizedBox(height: 12),
+            _buildAccuracyRow(),
+            const SizedBox(height: 12),
+            _buildForm(),
+          ],
+        ),
+      ),
+      bottomBar: BottomActionContainer(
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: TDButton(
+                text: '取消',
+                type: TDButtonType.fill,
+                theme: TDButtonTheme.light,
+                size: TDButtonSize.large,
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TDButton(
+                text: '保存衣物',
+                size: TDButtonSize.large,
+                theme: TDButtonTheme.primary,
+                disabled: _sizeController.text.trim().isEmpty ||
+                    (SupabaseCredentials.isConfigured &&
+                        _previewBytes == null),
+                onTap: _saveClothes,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _contentTypeForXFile(XFile f) {
+    final String? m = f.mimeType;
+    if (m != null && m.isNotEmpty) {
+      return m;
+    }
+    final String ext = p.extension(f.path).replaceAll('.', '').toLowerCase();
+    switch (ext) {
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      case 'heic':
+      case 'heif':
+        return 'image/heic';
+      default:
+        return 'image/jpeg';
+    }
+  }
+
+  String _extForXFile(XFile f) {
+    final String ext = p.extension(f.path).replaceAll('.', '').toLowerCase();
+    if (ext.isEmpty) {
+      return 'jpg';
+    }
+    return ext;
+  }
+
+  void _mapRecognitionToForm(GarmentRecognitionResult r) {
+    _lastRecognitionConfidence = r.confidence;
+    _aiTypeLine = r.typeLine;
+    if (r.seasons.isNotEmpty) {
+      final List<String> matched = <String>[];
+      for (final String s in r.seasons) {
+        final String? m = _matchOptionLabel(s, addSeasons);
+        if (m != null) {
+          matched.add(m);
+        }
+      }
+      if (matched.isNotEmpty) {
+        _selectedSeasons
+          ..clear()
+          ..add(matched.first);
+      }
+    }
+    if (r.styles.isNotEmpty) {
+      final Set<String> next = <String>{};
+      for (final String s in r.styles) {
+        final String? m = _matchOptionLabel(s, addStyles);
+        if (m != null) {
+          next.add(m);
+        }
+      }
+      if (next.isNotEmpty) {
+        _selectedStyles
+          ..clear()
+          ..addAll(next);
+      }
+    }
+    if (r.warmth != null) {
+      _warmth = r.warmth!.clamp(0.0, 1.0);
+    }
+    final String? sz = r.sizeLabel;
+    if (sz != null && sz.isNotEmpty) {
+      _sizeController.text = sz;
+    }
+    final String? fq = _matchOptionLabel(r.frequency ?? '', frequencyOptions);
+    if (fq != null) {
+      _selectedFrequency
+        ..clear()
+        ..add(fq);
+    }
+    final String? ws = _matchOptionLabel(r.washStatus ?? '', washStatusOptions);
+    if (ws != null) {
+      _selectedWashStatus
+        ..clear()
+        ..add(ws);
+    }
+  }
+
+  Future<void> _applyPicked(XFile file) async {
+    final Uint8List bytes = await file.readAsBytes();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _pickedImage = file;
+      _previewBytes = bytes;
+      _aiTypeLine = null;
+      _recognitionError = null;
+      _lastRecognitionConfidence = null;
+      _recognitionPhase = RecognitionCredentials.isConfigured
+          ? _RecognitionPhase.recognizing
+          : _RecognitionPhase.manualNoEndpoint;
+    });
+
+    if (!RecognitionCredentials.isConfigured) {
+      if (mounted) {
+        showFitGenieToast(
+          context,
+          '未配置识别服务：请手动选择类型与标签。可在 recognition_credentials.dart 或 --dart-define=RECOGNITION_ENDPOINT= 填写接口地址。',
+        );
+      }
+      return;
+    }
+    try {
+      await runWithBlockingLoading(
+        context,
+        'AI 正在识别衣物…',
+        () async {
+          final GarmentRecognitionResult r = await _recognitionService.recognize(
+            imageBytes: bytes,
+            mimeType: _contentTypeForXFile(file),
+          );
+          if (!mounted) {
+            return;
+          }
+          setState(() {
+            _mapRecognitionToForm(r);
+            _recognitionPhase = _RecognitionPhase.succeeded;
+            _recognitionError = null;
+          });
+        },
+      );
+      if (!mounted) {
+        return;
+      }
+      showFitGenieToast(context, '识别完成，请核对下方参数', success: true);
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _recognitionPhase = _RecognitionPhase.failed;
+        _recognitionError = '$e';
+      });
+      showFitGenieToast(context, '识别失败，请手动填写：$e');
+    }
+  }
+
+  Future<void> _pickFromCamera() async {
+    final XFile? file = await _imagePicker.pickImage(
+      source: ImageSource.camera,
+      maxWidth: 2048,
+      imageQuality: 88,
+    );
+    if (file != null) {
+      await _applyPicked(file);
+    }
+  }
+
+  Future<void> _pickFromGallery() async {
+    final XFile? file = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 2048,
+      imageQuality: 88,
+    );
+    if (file != null) {
+      await _applyPicked(file);
+    }
+  }
+
+  Future<void> _pickMultiple() async {
+    final List<XFile> files = await _imagePicker.pickMultiImage(
+      maxWidth: 2048,
+      imageQuality: 88,
+    );
+    if (files.isNotEmpty) {
+      await _applyPicked(files.first);
+      if (mounted) {
+        showFitGenieToast(
+          context,
+          '已选 ${files.length} 张，保存时以首张为主图',
+        );
+      }
+    }
+  }
+
+  /// 步骤圆点/文案：0 上传、1 AI、2 确认；与 [\_previewBytes]、[\_recognitionPhase] 对齐。
+  _AddClothesStepVisual _addClothesStepVisual(int index) {
+    final bool hasImage = _previewBytes != null;
+    if (!hasImage) {
+      return index == 0
+          ? _AddClothesStepVisual.current
+          : _AddClothesStepVisual.upcoming;
+    }
+    switch (_recognitionPhase) {
+      case _RecognitionPhase.recognizing:
+        if (index == 0) {
+          return _AddClothesStepVisual.done;
+        }
+        if (index == 1) {
+          return _AddClothesStepVisual.current;
+        }
+        return _AddClothesStepVisual.upcoming;
+      case _RecognitionPhase.succeeded:
+        if (index <= 1) {
+          return _AddClothesStepVisual.done;
+        }
+        return _AddClothesStepVisual.current;
+      case _RecognitionPhase.failed:
+        if (index == 0) {
+          return _AddClothesStepVisual.done;
+        }
+        if (index == 1) {
+          return _AddClothesStepVisual.current;
+        }
+        return _AddClothesStepVisual.upcoming;
+      case _RecognitionPhase.manualNoEndpoint:
+        if (index == 0) {
+          return _AddClothesStepVisual.done;
+        }
+        if (index == 1) {
+          return _AddClothesStepVisual.upcoming;
+        }
+        return _AddClothesStepVisual.current;
+    }
+  }
+
+  /// index 为右侧端点：1 表示 0—1 之间、2 表示 1—2 之间的连线。
+  bool _addClothesConnectorAfter(int index) {
+    if (index == 1) {
+      return _previewBytes != null;
+    }
+    if (index == 2) {
+      return _recognitionPhase == _RecognitionPhase.succeeded ||
+          _recognitionPhase == _RecognitionPhase.manualNoEndpoint;
+    }
+    return false;
+  }
+
+  Widget _buildSteps() {
+    final List<String> titles = <String>['上传图片', 'AI识别', '确认参数'];
+    return SurfaceCard(
+      child: Row(
+        children: List<Widget>.generate(titles.length, (int index) {
+          final bool isLast = index == titles.length - 1;
+          final _AddClothesStepVisual v = _addClothesStepVisual(index);
+          final bool upcoming = v == _AddClothesStepVisual.upcoming;
+          final Color circleBg = upcoming ? AppTheme.gray3 : AppTheme.brand;
+          final Color circleFg = upcoming ? AppTheme.gray7 : Colors.white;
+          final Color labelColor = upcoming ? AppTheme.gray7 : AppTheme.brand;
+          final FontWeight labelWeight =
+              v == _AddClothesStepVisual.current ? FontWeight.w600 : FontWeight.w500;
+          final Color lineColor =
+              _addClothesConnectorAfter(index + 1) ? AppTheme.brand : AppTheme.gray3;
+          return Expanded(
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    children: <Widget>[
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: circleBg,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${index + 1}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: circleFg,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        titles[index],
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: labelColor,
+                          fontWeight: labelWeight,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!isLast)
+                  Container(
+                    width: 24,
+                    height: 2,
+                    margin: const EdgeInsets.only(bottom: 22),
+                    color: lineColor,
+                  ),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildUploadPanel() {
+    return SurfaceCard(
+      child: Column(
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _UploadAction(
+                  icon: '📷',
+                  title: '拍照上传',
+                  accent: AppTheme.brandLight,
+                  onTap: _pickFromCamera,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _UploadAction(
+                  icon: '🖼️',
+                  title: '相册导入',
+                  accent: const Color(0xFFFEF3E7),
+                  onTap: _pickFromGallery,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: _pickMultiple,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: AppTheme.gray1,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                '📁 批量上传（最多9张）',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: AppTheme.gray10),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPreviewGrid() {
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            '主图预览',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.gray10,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: _previewBytes != null
+                  ? Image.memory(
+                      _previewBytes!,
+                      fit: BoxFit.cover,
+                    )
+                  : Container(
+                      color: AppTheme.gray2,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.all(16),
+                      child: const Text(
+                        '请使用上方「拍照」或「相册」添加主图\n（连接 Supabase 时保存必填）',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecognitionState() {
+    if (_previewBytes == null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTheme.gray1,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Row(
+          children: <Widget>[
+            Icon(Icons.photo_outlined, color: AppTheme.gray7, size: 28),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '请先拍照或从相册选择主图，将自动调用识别服务（若已配置）。',
+                style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    switch (_recognitionPhase) {
+      case _RecognitionPhase.recognizing:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8F4FF),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Row(
+            children: <Widget>[
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppTheme.brand,
+                ),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '正在请求 AI 识别…',
+                  style: TextStyle(fontSize: 14, color: AppTheme.gray10),
+                ),
+              ),
+            ],
+          ),
+        );
+      case _RecognitionPhase.succeeded:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8F8F2),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Row(
+            children: <Widget>[
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: AppTheme.success,
+                child: Text(
+                  '✓',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '识别完成',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.gray10,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      '已填入下方表单，请核对后保存。',
+                      style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      case _RecognitionPhase.failed:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF0F0),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Icon(Icons.error_outline, color: Color(0xFFD54941), size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text(
+                      '识别失败',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.gray10,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _recognitionError ?? '请检查接口地址与返回 JSON 格式，或改用手动填写。',
+                      style: const TextStyle(fontSize: 12, color: AppTheme.gray7),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      case _RecognitionPhase.manualNoEndpoint:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF7E8),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(Icons.info_outline, color: Color(0xFFED7B2F), size: 26),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '未配置识别接口：请手动选择衣物类型与标签；保存后仍会上传真实照片到 Supabase。',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.gray7,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (!kReleaseMode)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '开发诊断：RECOGNITION_API_KEY 有效长度='
+                  '${RecognitionCredentials.effectiveApiKey.length}，'
+                  'isConfigured=${RecognitionCredentials.isConfigured}。'
+                  '${RecognitionCredentials.effectiveApiKey.isEmpty ? " 若为 0：请确认 tool/recognition_secrets.json 存在且 Android 构建已执行 prepareRecognitionRuntimeAsset（见 android/app/build.gradle.kts），或改用 --dart-define-from-file。" : ""}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.gray7,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+          ],
+        );
+    }
+  }
+
+  Widget _buildAccuracyRow() {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: SurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Column(
+              children: <Widget>[
+                Text(
+                  _previewBytes != null ? '已选图' : '—',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.brand,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  '主图状态',
+                  style: TextStyle(fontSize: 12, color: AppTheme.gray7),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: SurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Column(
+              children: <Widget>[
+                Text(
+                  _recognitionPhase == _RecognitionPhase.succeeded &&
+                          _lastRecognitionConfidence != null
+                      ? '${(_lastRecognitionConfidence!.clamp(0.0, 1.0) * 100).round()}%'
+                      : (_previewBytes != null ? '1' : '0'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.brand,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _recognitionPhase == _RecognitionPhase.succeeded &&
+                          _lastRecognitionConfidence != null
+                      ? '置信度'
+                      : '主图张数',
+                  style: const TextStyle(fontSize: 12, color: AppTheme.gray7),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildForm() {
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const _FieldLabel('归属人 *'),
+          _FakeSelectTile(
+            value: '爸爸',
+            hint: '默认跟随当前切换成员，可手动修正 AI 识别归属。',
+            onTap: () => showFitGenieToast(context, '已选择 爸爸'),
+          ),
+          const SizedBox(height: 20),
+          const _FieldLabel('衣物类型 *'),
+          _FakeSelectTile(
+            value: _clothingTypeLine,
+            hint: 'AI 识别或点按切换预设；识别错误时可多点几次切换。',
+            onTap: () {
+              setState(() {
+                _aiTypeLine = null;
+                _typePresetIndex = (_typePresetIndex + 1) % _typePresets.length;
+              });
+              showFitGenieToast(context, '已切换为 $_clothingTypeLine');
+            },
+          ),
+          const SizedBox(height: 20),
+          const _FieldLabel('温暖度'),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: AppTheme.brand,
+              inactiveTrackColor: AppTheme.gray3,
+              thumbColor: Colors.white,
+              overlayShape: SliderComponentShape.noOverlay,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+              trackHeight: 4,
+            ),
+            child: Slider(
+              value: _warmth,
+              onChanged: (double value) => setState(() => _warmth = value),
+            ),
+          ),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text('很薄', style: TextStyle(fontSize: 12, color: AppTheme.gray7)),
+              Text('薄', style: TextStyle(fontSize: 12, color: AppTheme.gray7)),
+              Text('适中', style: TextStyle(fontSize: 12, color: AppTheme.gray7)),
+              Text('厚', style: TextStyle(fontSize: 12, color: AppTheme.gray7)),
+              Text('很厚', style: TextStyle(fontSize: 12, color: AppTheme.gray7)),
+            ],
+          ),
+          const SizedBox(height: 20),
+          TDInput(
+            leftLabel: '尺寸',
+            controller: _sizeController,
+            hintText: '请输入尺寸，如：XL、175/92A',
+            showBottomDivider: false,
+            backgroundColor: Colors.white,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 20),
+          const _FieldLabel('季节'),
+          MultiSelectTagWrap(
+            labels: addSeasons,
+            selectedLabels: _selectedSeasons,
+            onToggle: (String label) => setState(() {
+              _selectedSeasons
+                ..clear()
+                ..add(label);
+            }),
+          ),
+          const SizedBox(height: 20),
+          const _FieldLabel('风格'),
+          MultiSelectTagWrap(
+            labels: addStyles,
+            selectedLabels: _selectedStyles,
+            onToggle: (String label) => setState(() {
+              if (_selectedStyles.contains(label)) {
+                _selectedStyles.remove(label);
+              } else {
+                _selectedStyles.add(label);
+              }
+            }),
+          ),
+          const SizedBox(height: 20),
+          const _FieldLabel('使用频率'),
+          MultiSelectTagWrap(
+            labels: frequencyOptions,
+            selectedLabels: _selectedFrequency,
+            onToggle: (String label) => setState(() {
+              _selectedFrequency
+                ..clear()
+                ..add(label);
+            }),
+          ),
+          const SizedBox(height: 20),
+          const _FieldLabel('清洗状态'),
+          MultiSelectTagWrap(
+            labels: washStatusOptions,
+            selectedLabels: _selectedWashStatus,
+            onToggle: (String label) => setState(() {
+              _selectedWashStatus
+                ..clear()
+                ..add(label);
+            }),
+          ),
+          const SizedBox(height: 20),
+          const _FieldLabel('细节图'),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: <Widget>[
+              _DetailImageChip(label: '正面', uploaded: true),
+              _DetailImageChip(label: '背面', uploaded: true),
+              _DetailImageChip(
+                label: '+',
+                uploaded: false,
+                onTap: () => showFitGenieToast(context, '可继续上传衣物细节图'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveClothes() async {
+    if (_sizeController.text.trim().isEmpty) {
+      showFitGenieToast(context, '请先补充必填信息');
+      return;
+    }
+    if (!SupabaseCredentials.isConfigured) {
+      showFitGenieToast(context, '衣物已保存到家庭衣帽库', success: true);
+      await Future<void>.delayed(const Duration(milliseconds: 360));
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pushReplacementNamed(AppRoutes.clothesDetail);
+      return;
+    }
+    if (_pickedImage == null || _previewBytes == null) {
+      showFitGenieToast(context, '请先上传主图（拍照或相册）');
+      return;
+    }
+    final List<String> parts = _clothingTypeLine.split(RegExp(r'\s*-\s*'));
+    final String category = parts.isNotEmpty ? parts.first.trim() : '上装';
+    final String name = parts.length > 1
+        ? parts.sublist(1).join('-').trim()
+        : '未命名衣物';
+    Garment? saved;
+    try {
+      await runWithBlockingLoading(context, '正在上传图片并保存...', () async {
+        final Garment g = await _garmentRepository.insertGarment(
+          name: name.isEmpty ? '未命名衣物' : name,
+          category: category,
+          typeDetail: _clothingTypeLine,
+          sizeLabel: _sizeController.text.trim(),
+          warmth: _warmth,
+          seasons: _selectedSeasons.toList(),
+          styles: _selectedStyles.toList(),
+          frequency: _selectedFrequency.first,
+          washStatus: _selectedWashStatus.first,
+        );
+        final String uid = Supabase.instance.client.auth.currentUser!.id;
+        final String ext = _extForXFile(_pickedImage!);
+        final String storagePath = '$uid/${g.id}.$ext';
+        await _garmentRepository.uploadGarmentImageBytes(
+          storagePath: storagePath,
+          bytes: _previewBytes!,
+          contentType: _contentTypeForXFile(_pickedImage!),
+        );
+        await _garmentRepository.setGarmentImagePath(g.id, storagePath);
+        saved = g;
+      });
+      if (!mounted || saved == null) {
+        return;
+      }
+      showFitGenieToast(context, '已保存到 Supabase', success: true);
+      await Future<void>.delayed(const Duration(milliseconds: 360));
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pushReplacementNamed(
+        AppRoutes.clothesDetail,
+        arguments: saved!.id,
+      );
+    } catch (e, _) {
+      if (!mounted) {
+        return;
+      }
+      showFitGenieToast(context, '保存失败：$e');
+    }
+  }
+}
+
+/// 衣帽库：展示当前用户衣物；[initialCategory] 为 `wardrobeCategories` 名称（上装/裤子/外套/配饰），null 表示全部。
+class WardrobeLibraryPage extends StatefulWidget {
+  const WardrobeLibraryPage({super.key, this.initialCategory});
+
+  final String? initialCategory;
+
+  @override
+  State<WardrobeLibraryPage> createState() => _WardrobeLibraryPageState();
+}
+
+class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
+  final GarmentRepository _repo = GarmentRepository();
+  List<Garment> _garments = <Garment>[];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!SupabaseCredentials.isConfigured) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _garments = <Garment>[];
+        });
+      }
+      return;
+    }
+    if (mounted) {
+      setState(() => _loading = true);
+    }
+    try {
+      final List<Garment> list = await _repo.listForCurrentUser(
+        limit: 200,
+        category: widget.initialCategory,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _garments = list;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _garments = <Garment>[];
+        _loading = false;
+      });
+    }
+  }
+
+  void _openDetail(String id) {
+    Navigator.of(context)
+        .pushNamed(AppRoutes.clothesDetail, arguments: id)
+        .then((_) => _load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String? cat = widget.initialCategory;
+    final String title =
+        cat == null || cat.isEmpty ? '衣帽库' : '衣帽库 · $cat';
+
+    return FitGeniePageScaffold(
+      title: title,
+      showBack: true,
+      rightText: '添加',
+      onRightTap: () => Navigator.of(context)
+          .pushNamed(AppRoutes.addClothes)
+          .then((_) => _load()),
+      body: RefreshIndicator(
+        color: AppTheme.brand,
+        onRefresh: _load,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+          child: _buildBody(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (!SupabaseCredentials.isConfigured) {
+      return const SurfaceCard(
+        padding: EdgeInsets.all(16),
+        child: Text(
+          '配置 Supabase 后将在此展示衣物。',
+          style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+        ),
+      );
+    }
+    if (_loading) {
+      return const SurfaceCard(
+        padding: EdgeInsets.all(24),
+        child: Center(
+          child: TDLoading(
+            size: TDLoadingSize.medium,
+            icon: TDLoadingIcon.circle,
+            iconColor: AppTheme.brand,
+          ),
+        ),
+      );
+    }
+    if (_garments.isEmpty) {
+      return SurfaceCard(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          widget.initialCategory == null || widget.initialCategory!.isEmpty
+              ? '还没有衣物。点击右上角「添加」上传主图并保存。'
+              : '该分类下暂无衣物。',
+          style: const TextStyle(fontSize: 13, color: AppTheme.gray7),
+        ),
+      );
+    }
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 0.72,
+      ),
+      itemCount: _garments.length,
+      itemBuilder: (BuildContext context, int index) {
+        final Garment g = _garments[index];
+        return InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _openDetail(g.id),
+          child: SurfaceCard(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: ColoredBox(
+                      color: AppTheme.gray2,
+                      child: GarmentSignedImage(
+                        imagePath: g.imagePath,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  g.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.gray10,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                TDTag(
+                  g.category,
+                  theme: TDTagTheme.primary,
+                  isLight: true,
+                  shape: TDTagShape.round,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class ClothesDetailPage extends StatefulWidget {
+  const ClothesDetailPage({super.key});
+
+  @override
+  State<ClothesDetailPage> createState() => _ClothesDetailPageState();
+}
+
+class _ClothesDetailPageState extends State<ClothesDetailPage> {
+  final GarmentRepository _garmentRepository = GarmentRepository();
+  String? _routeGarmentId;
+  Garment? _garment;
+  bool _loading = true;
+  String? _loadError;
+
+  String _mainImage = '👔';
+  String _selectedThumb = '👔';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    final String? id = args is String ? args : null;
+    if (id != _routeGarmentId) {
+      _routeGarmentId = id;
+      _loadGarment();
+    }
+  }
+
+  Future<void> _loadGarment() async {
+    final String? id = _routeGarmentId;
+    if (id == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _garment = null;
+          _loadError = null;
+        });
+      }
+      return;
+    }
+    if (!SupabaseCredentials.isConfigured) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = '未配置 Supabase';
+        });
+      }
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
+    try {
+      final Garment? g = await _garmentRepository.getById(id);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _garment = g;
+        _loading = false;
+        _loadError = g == null ? '未找到该衣物' : null;
+      });
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loadError = '$e';
+        _loading = false;
+      });
+    }
+  }
+
+  static String _warmthLabel(double? w) {
+    if (w == null) {
+      return '—';
+    }
+    if (w < 0.25) {
+      return '很薄';
+    }
+    if (w < 0.45) {
+      return '薄';
+    }
+    if (w < 0.65) {
+      return '适中';
+    }
+    if (w < 0.85) {
+      return '厚';
+    }
+    return '很厚';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_routeGarmentId != null && _loading) {
+      return FitGeniePageScaffold(
+        title: '衣物详情',
+        showBack: true,
+        body: const Center(
+          child: TDLoading(
+            size: TDLoadingSize.large,
+            icon: TDLoadingIcon.circle,
+            iconColor: AppTheme.brand,
+          ),
+        ),
+      );
+    }
+    if (_routeGarmentId != null &&
+        !_loading &&
+        (_loadError != null || _garment == null)) {
+      return FitGeniePageScaffold(
+        title: '衣物详情',
+        showBack: true,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              _loadError ?? '未找到衣物',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppTheme.gray7),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return FitGeniePageScaffold(
+      title: '衣物详情',
+      showBack: true,
+      rightText: '编辑',
+      onRightTap: () => Navigator.of(context).pushNamed(AppRoutes.addClothes),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 120),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _buildImageSection(),
+            const SizedBox(height: 12),
+            _buildInfoCard(),
+            const SizedBox(height: 12),
+            _buildTagCard(),
+            const SizedBox(height: 12),
+            _buildStatsCard(),
+            const SizedBox(height: 12),
+            _buildHistoryCard(),
+          ],
+        ),
+      ),
+      bottomBar: BottomActionContainer(
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: TDButton(
+                text: '编辑衣物',
+                type: TDButtonType.fill,
+                theme: TDButtonTheme.light,
+                size: TDButtonSize.large,
+                onTap: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.addClothes),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TDButton(
+                text: '删除衣物',
+                theme: TDButtonTheme.danger,
+                size: TDButtonSize.large,
+                onTap: _confirmDelete,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImageSection() {
+    final Garment? g = _garment;
+    if (g != null) {
+      final String? path = g.imagePath;
+      return SurfaceCard(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            width: double.infinity,
+            height: 280,
+            child: path != null && path.isNotEmpty
+                ? GarmentSignedImage(
+                    imagePath: path,
+                    fit: BoxFit.cover,
+                  )
+                : ColoredBox(
+                    color: AppTheme.gray2,
+                    child: Center(
+                      child: Text(
+                        g.name,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: AppTheme.gray7,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+      );
+    }
+
+    const List<String> thumbs = <String>['👔', '🧵', '🏷️'];
+    return SurfaceCard(
+      child: Column(
+        children: <Widget>[
+          Container(
+            width: double.infinity,
+            height: 280,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: const LinearGradient(
+                colors: <Color>[Color(0xFFF8F9FA), Color(0xFFE8F0FE)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Stack(
+              children: <Widget>[
+                Center(
+                  child: Text(
+                    _mainImage,
+                    style: const TextStyle(fontSize: 120),
+                  ),
+                ),
+                Positioned(
+                  bottom: 16,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        '双指缩放查看',
+                        style: TextStyle(fontSize: 12, color: AppTheme.gray7),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: <Widget>[
+                ...thumbs.map(
+                  (String emoji) => Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => setState(() {
+                        _selectedThumb = emoji;
+                        _mainImage = emoji;
+                      }),
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: AppTheme.gray2,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: _selectedThumb == emoji
+                                ? AppTheme.brand
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          emoji,
+                          style: const TextStyle(fontSize: 32),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => showFitGenieToast(context, '可继续上传衣物细节图'),
+                  child: Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.gray5),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Text(
+                      '+',
+                      style: TextStyle(fontSize: 24, color: AppTheme.gray6),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoCard() {
+    final Garment? g = _garment;
+    if (g != null) {
+      return SurfaceCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    g.name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.gray10,
+                    ),
+                  ),
+                ),
+                TDTag(
+                  g.washStatus ?? '—',
+                  theme: TDTagTheme.success,
+                  isLight: true,
+                  shape: TDTagShape.round,
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: LabeledValue(
+                    label: '衣物类型',
+                    value: g.typeDetail ?? g.category,
+                    icon: '👔',
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: LabeledValue(
+                    label: '分类',
+                    value: g.category,
+                    icon: '🏷️',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: LabeledValue(
+                    label: '温暖度',
+                    value: _warmthLabel(g.warmth),
+                    icon: '🌡️',
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: LabeledValue(
+                    label: '尺寸',
+                    value: g.sizeLabel ?? '—',
+                    icon: '📏',
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SurfaceCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  '浅蓝色商务衬衫',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.gray10,
+                  ),
+                ),
+              ),
+              TDTag(
+                '● 可穿着',
+                theme: TDTagTheme.success,
+                isLight: true,
+                shape: TDTagShape.round,
+              ),
+            ],
+          ),
+          SizedBox(height: 20),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: LabeledValue(label: '归属人', value: '爸爸', icon: '👨'),
+              ),
+              SizedBox(width: 16),
+              Expanded(
+                child: LabeledValue(
+                  label: '衣物类型',
+                  value: '上装 - 衬衫',
+                  icon: '👔',
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 16),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: LabeledValue(label: '温暖度', value: '3级（适中）', icon: '🌡️'),
+              ),
+              SizedBox(width: 16),
+              Expanded(
+                child: LabeledValue(
+                  label: '尺寸',
+                  value: 'XL / 175/92A',
+                  icon: '📏',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTagCard() {
+    final Garment? g = _garment;
+    if (g != null) {
+      final List<Widget> tags = <Widget>[];
+      for (final String s in g.styles) {
+        tags.add(
+          TDTag(
+            s,
+            theme: TDTagTheme.primary,
+            isLight: true,
+            shape: TDTagShape.round,
+          ),
+        );
+      }
+      for (final String s in g.seasons) {
+        tags.add(
+          TDTag(
+            s,
+            theme: TDTagTheme.success,
+            isLight: true,
+            shape: TDTagShape.round,
+          ),
+        );
+      }
+      if (g.frequency != null) {
+        tags.add(
+          TDTag(
+            g.frequency!,
+            theme: TDTagTheme.warning,
+            isLight: true,
+            shape: TDTagShape.round,
+          ),
+        );
+      }
+      if (tags.isEmpty) {
+        tags.add(
+          const Text(
+            '暂无标签',
+            style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+          ),
+        );
+      }
+      return SurfaceCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              '标签',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.gray10,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: tags,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SurfaceCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Text(
+            '标签',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.gray10,
+            ),
+          ),
+          SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: <Widget>[
+              TDTag(
+                '简约',
+                theme: TDTagTheme.primary,
+                isLight: true,
+                shape: TDTagShape.round,
+              ),
+              TDTag(
+                '商务',
+                theme: TDTagTheme.primary,
+                isLight: true,
+                shape: TDTagShape.round,
+              ),
+              TDTag(
+                '春季',
+                theme: TDTagTheme.success,
+                isLight: true,
+                shape: TDTagShape.round,
+              ),
+              TDTag(
+                '夏季',
+                theme: TDTagTheme.success,
+                isLight: true,
+                shape: TDTagShape.round,
+              ),
+              TDTag(
+                '高频使用',
+                theme: TDTagTheme.warning,
+                isLight: true,
+                shape: TDTagShape.round,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsCard() {
+    if (_garment != null) {
+      return const SurfaceCard(
+        padding: EdgeInsets.all(20),
+        child: Text(
+          '使用统计将在关联穿搭记录后展示。',
+          style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+        ),
+      );
+    }
+    return SurfaceCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const <Widget>[
+          Text(
+            '使用统计',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.gray10,
+            ),
+          ),
+          SizedBox(height: 16),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _DetailStat(value: '12', label: '搭配次数'),
+              ),
+              Expanded(
+                child: _DetailStat(value: '3', label: '本月穿着'),
+              ),
+              Expanded(
+                child: _DetailStat(value: '85%', label: '好评率'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistoryCard() {
+    if (_garment != null) {
+      return const SurfaceCard(
+        padding: EdgeInsets.all(20),
+        child: Text(
+          '最近搭配将在生成穿搭记录后展示。',
+          style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+        ),
+      );
+    }
+    final List<Map<String, String>> items = <Map<String, String>>[
+      <String, String>{
+        'day': '15',
+        'month': '4月',
+        'scene': '通勤职场穿搭',
+        'match': '搭配：西裤 + 皮鞋 + 风衣',
+      },
+      <String, String>{
+        'day': '12',
+        'month': '4月',
+        'scene': '商务会议穿搭',
+        'match': '搭配：西裤 + 皮鞋 + 西装',
+      },
+      <String, String>{
+        'day': '08',
+        'month': '4月',
+        'scene': '日常休闲穿搭',
+        'match': '搭配：牛仔裤 + 运动鞋',
+      },
+    ];
+
+    return SurfaceCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            '最近搭配',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.gray10,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ...items.map(
+            (Map<String, String> item) => Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.gray1,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          item['day']!,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          item['month']!,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.gray7,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          item['scene']!,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item['match']!,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.gray7,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDelete() {
+    final String? id = _routeGarmentId;
+    final bool supabase = SupabaseCredentials.isConfigured;
+
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'delete',
+      barrierColor: Colors.black.withValues(alpha: 0.35),
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder:
+          (
+            BuildContext _,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+          ) {
+            return TDAlertDialog(
+              title: '确认删除衣物？',
+              content: '删除后该衣物会从家庭衣帽库中移除，并影响已有穿搭推荐记录。',
+              leftBtn: TDDialogButtonOptions(
+                title: '取消',
+                action: () => Navigator.of(context, rootNavigator: true).pop(),
+                theme: TDButtonTheme.light,
+              ),
+              rightBtn: TDDialogButtonOptions(
+                title: '确认删除',
+                action: () async {
+                  Navigator.of(context, rootNavigator: true).pop();
+                  if (supabase && id != null) {
+                    try {
+                      await runWithBlockingLoading(
+                        context,
+                        '正在删除…',
+                        () => _garmentRepository.deleteGarment(id),
+                      );
+                      if (!mounted) {
+                        return;
+                      }
+                      showFitGenieToast(context, '已删除', success: true);
+                      Navigator.of(context).pushNamedAndRemoveUntil(
+                        AppRoutes.wardrobeHome,
+                        (Route<dynamic> route) => false,
+                      );
+                    } catch (e) {
+                      if (mounted) {
+                        showFitGenieToast(context, '删除失败：$e');
+                      }
+                    }
+                  } else {
+                    Navigator.of(context).pushNamedAndRemoveUntil(
+                      AppRoutes.wardrobeHome,
+                      (Route<dynamic> route) => false,
+                    );
+                    if (mounted) {
+                      showFitGenieToast(context, '衣物已删除，并返回衣帽库');
+                    }
+                  }
+                },
+                theme: TDButtonTheme.danger,
+              ),
+              buttonStyle: TDDialogButtonStyle.normal,
+            );
+          },
+    );
+  }
+}
+
+class _UploadAction extends StatelessWidget {
+  const _UploadAction({
+    required this.icon,
+    required this.title,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String icon;
+  final String title;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.gray5, style: BorderStyle.solid),
+        ),
+        child: Column(
+          children: <Widget>[
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              alignment: Alignment.center,
+              child: Text(icon, style: const TextStyle(fontSize: 24)),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 14, color: AppTheme.gray10),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: AppTheme.gray10,
+        ),
+      ),
+    );
+  }
+}
+
+class _FakeSelectTile extends StatelessWidget {
+  const _FakeSelectTile({
+    required this.value,
+    required this.hint,
+    required this.onTap,
+  });
+
+  final String value;
+  final String hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: AppTheme.gray1,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: AppTheme.gray10,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppTheme.gray7,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(hint, style: const TextStyle(fontSize: 12, color: AppTheme.gray7)),
+      ],
+    );
+  }
+}
+
+class _DetailImageChip extends StatelessWidget {
+  const _DetailImageChip({
+    required this.label,
+    required this.uploaded,
+    this.onTap,
+  });
+
+  final String label;
+  final bool uploaded;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 80,
+        height: 80,
+        decoration: BoxDecoration(
+          color: uploaded ? AppTheme.brandLight : AppTheme.gray1,
+          borderRadius: BorderRadius.circular(8),
+          border: uploaded ? null : Border.all(color: AppTheme.gray5),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: uploaded ? 14 : 24,
+            color: uploaded ? AppTheme.brand : AppTheme.gray6,
+            fontWeight: uploaded ? FontWeight.w500 : FontWeight.w400,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailStat extends StatelessWidget {
+  const _DetailStat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.brand,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, color: AppTheme.gray7),
+        ),
+      ],
+    );
+  }
+}

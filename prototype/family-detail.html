@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FitGenie - 成员信息</title>
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    /* 成员详情页特有样式 */
+    .avatar-section {
+      background: var(--td-white);
+      padding: 32px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border-bottom: 0.5px solid var(--td-gray-3);
+    }
+
+    .avatar-upload {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #E8F0FE 0%, #F0F7FF 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+      margin-bottom: 12px;
+      position: relative;
+      cursor: pointer;
+      border: 3px solid var(--td-white);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+
+    .avatar-upload::after {
+      content: '📷';
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 32px;
+      height: 32px;
+      background: var(--td-primary);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      border: 2px solid var(--td-white);
+    }
+
+    .avatar-hint {
+      font-size: 13px;
+      color: var(--td-gray-7);
+    }
+
+    /* 表单区域 */
+    .form-section {
+      padding: 16px;
+    }
+
+    .form-card {
+      background: var(--td-white);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 12px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--td-gray-10);
+      margin-bottom: 8px;
+    }
+
+    .form-required::after {
+      content: '*';
+      color: var(--td-error);
+      margin-left: 4px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--td-gray-1);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .form-input:focus {
+      background: var(--td-white);
+      border-color: var(--td-primary);
+    }
+
+    .form-input::placeholder {
+      color: var(--td-gray-6);
+    }
+
+    /* 表单行 */
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .form-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-col-label {
+      font-size: 13px;
+      color: var(--td-gray-7);
+    }
+
+    .form-col-input {
+      padding: 12px;
+      background: var(--td-gray-1);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      font-size: 15px;
+      text-align: center;
+      outline: none;
+    }
+
+    .form-col-input:focus {
+      background: var(--td-white);
+      border-color: var(--td-primary);
+    }
+
+    /* 选择器 */
+    .form-select {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--td-gray-1);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .form-select:focus {
+      background: var(--td-white);
+      border-color: var(--td-primary);
+    }
+
+    .form-select::after {
+      content: '▼';
+      font-size: 10px;
+      color: var(--td-gray-6);
+    }
+
+    /* 权限设置 */
+    .permission-section {
+      padding: 0 16px 16px;
+    }
+
+    .permission-card {
+      background: var(--td-white);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .permission-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+      margin-bottom: 16px;
+    }
+
+    .permission-options {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .permission-option {
+      display: flex;
+      align-items: center;
+      padding: 16px;
+      background: var(--td-gray-1);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: 2px solid transparent;
+    }
+
+    .permission-option.active {
+      background: var(--td-primary-light);
+      border-color: var(--td-primary);
+    }
+
+    .permission-radio {
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--td-gray-5);
+      border-radius: 50%;
+      margin-right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .permission-option.active .permission-radio {
+      border-color: var(--td-primary);
+      background: var(--td-primary);
+    }
+
+    .permission-radio::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      background: var(--td-white);
+      border-radius: 50%;
+      display: none;
+    }
+
+    .permission-option.active .permission-radio::after {
+      display: block;
+    }
+
+    .permission-info {
+      flex: 1;
+    }
+
+    .permission-name {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--td-gray-10);
+      margin-bottom: 4px;
+    }
+
+    .permission-option.active .permission-name {
+      color: var(--td-primary);
+    }
+
+    .permission-desc {
+      font-size: 13px;
+      color: var(--td-gray-7);
+    }
+
+    /* 删除区域 */
+    .delete-section {
+      padding: 0 16px 120px;
+    }
+
+    .delete-card {
+      background: #FDECEE;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .delete-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--td-error);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      color: var(--td-white);
+    }
+
+    .delete-content {
+      flex: 1;
+    }
+
+    .delete-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--td-error);
+      margin-bottom: 4px;
+    }
+
+    .delete-desc {
+      font-size: 13px;
+      color: var(--td-gray-7);
+    }
+
+    /* 底部保存按钮 */
+    .bottom-save {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--td-white);
+      padding: 12px 16px calc(12px + var(--iphone-safe-bottom));
+      border-top: 0.5px solid var(--td-gray-3);
+      z-index: 100;
+    }
+
+    .btn-save {
+      width: 100%;
+      padding: 16px;
+      background: var(--td-primary);
+      color: var(--td-white);
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .btn-save:active {
+      background: #0044B5;
+    }
+
+    .btn-save:disabled {
+      background: var(--td-gray-4);
+      cursor: not-allowed;
+    }
+
+    /* 标签选择 */
+    .style-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .style-tag {
+      padding: 8px 16px;
+      background: var(--td-gray-1);
+      border-radius: 20px;
+      font-size: 14px;
+      color: var(--td-gray-8);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: 1px solid transparent;
+    }
+
+    .style-tag.active {
+      background: var(--td-primary-light);
+      color: var(--td-primary);
+      border-color: var(--td-primary);
+    }
+
+    /* 响应式 */
+    @media (max-width: 420px) {
+      .avatar-section {
+        padding: 24px 12px;
+      }
+
+      .avatar-upload {
+        width: 88px;
+        height: 88px;
+        font-size: 40px;
+      }
+
+      .avatar-upload::after {
+        width: 28px;
+        height: 28px;
+        font-size: 12px;
+      }
+
+      .avatar-hint {
+        font-size: 12px;
+      }
+
+      .form-section,
+      .permission-section,
+      .delete-section {
+        padding: 12px;
+      }
+
+      .form-card,
+      .permission-card {
+        padding: 16px;
+      }
+
+      .form-group {
+        margin-bottom: 16px;
+      }
+
+      .form-label {
+        font-size: 13px;
+      }
+
+      .form-input,
+      .form-select {
+        padding: 10px 14px;
+        font-size: 14px;
+      }
+
+      .form-row {
+        gap: 8px;
+      }
+
+      .form-col-label {
+        font-size: 12px;
+      }
+
+      .form-col-input {
+        padding: 10px;
+        font-size: 14px;
+      }
+
+      .permission-title {
+        font-size: 15px;
+        margin-bottom: 12px;
+      }
+
+      .permission-option {
+        padding: 12px;
+      }
+
+      .permission-name {
+        font-size: 14px;
+      }
+
+      .permission-desc {
+        font-size: 12px;
+      }
+
+      .delete-card {
+        padding: 12px;
+      }
+
+      .delete-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 18px;
+      }
+
+      .delete-title {
+        font-size: 14px;
+      }
+
+      .delete-desc {
+        font-size: 12px;
+      }
+
+      .style-tag {
+        padding: 6px 14px;
+        font-size: 13px;
+      }
+
+      .style-tags {
+        gap: 8px;
+      }
+
+      .bottom-save {
+        padding: 10px 12px calc(10px + var(--iphone-safe-bottom));
+      }
+
+      .btn-save {
+        padding: 14px;
+        font-size: 15px;
+      }
+
+      .delete-section {
+        padding-bottom: 100px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="iphone-frame">
+    <div class="iphone-screen">
+      <!-- 状态栏 -->
+      <div class="status-bar">
+        <span class="time">9:41</span>
+        <div class="icons">
+          <span class="signal"></span>
+          <span class="wifi"></span>
+          <div class="battery">
+            <div class="battery-level"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 导航栏 -->
+      <div class="nav-bar">
+        <div class="back-btn" onclick="location.href='family-manage.html'">‹</div>
+        <div class="title">成员信息</div>
+        <div class="right-btn" onclick="saveMember()">保存</div>
+      </div>
+
+      <!-- 页面内容 -->
+      <div class="page-content">
+        <!-- 头像上传 -->
+        <div class="avatar-section">
+          <div class="avatar-upload">👨</div>
+          <span class="avatar-hint">点击更换头像</span>
+        </div>
+
+        <!-- 基本信息 -->
+        <div class="form-section">
+          <div class="form-card">
+            <!-- 姓名 -->
+            <div class="form-group">
+              <label class="form-label form-required">姓名</label>
+              <input id="memberName" type="text" class="form-input" placeholder="请输入成员姓名" value="爸爸">
+            </div>
+
+            <!-- 身高体重体型 -->
+            <div class="form-group">
+              <label class="form-label">身材信息</label>
+              <div class="form-row">
+                <div class="form-col">
+                  <span class="form-col-label">身高(cm)</span>
+                  <input type="number" class="form-col-input" placeholder="175" value="175">
+                </div>
+                <div class="form-col">
+                  <span class="form-col-label">体重(kg)</span>
+                  <input type="number" class="form-col-input" placeholder="70" value="70">
+                </div>
+                <div class="form-col">
+                  <span class="form-col-label">体型</span>
+                  <div class="form-select" style="padding: 12px;">标准</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 肤色 -->
+            <div class="form-group">
+              <label class="form-label">肤色</label>
+              <div class="form-select">偏白</div>
+            </div>
+
+            <!-- 风格偏好 -->
+            <div class="form-group">
+              <label class="form-label">风格偏好</label>
+              <div class="style-tags">
+                <span class="style-tag active">简约</span>
+                <span class="style-tag active">商务</span>
+                <span class="style-tag">休闲</span>
+                <span class="style-tag">复古</span>
+                <span class="style-tag">运动</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 权限设置 -->
+        <div class="permission-section">
+          <div class="permission-card">
+            <div class="permission-title">权限设置</div>
+            <div class="permission-options">
+              <div class="permission-option active">
+                <div class="permission-radio"></div>
+                <div class="permission-info">
+                  <div class="permission-name">可编辑所有衣物</div>
+                  <div class="permission-desc">可查看和编辑所有家庭成员的衣物</div>
+                </div>
+              </div>
+              <div class="permission-option">
+                <div class="permission-radio"></div>
+                <div class="permission-info">
+                  <div class="permission-name">仅编辑自己衣物</div>
+                  <div class="permission-desc">只能查看所有衣物，但只能编辑自己的衣物</div>
+                </div>
+              </div>
+              <div class="permission-option">
+                <div class="permission-radio"></div>
+                <div class="permission-info">
+                  <div class="permission-name">仅查看权限</div>
+                  <div class="permission-desc">只能查看衣物，不能进行任何编辑操作</div>
+                </div>
+              </div>
+              <div class="permission-option">
+                <div class="permission-radio"></div>
+                <div class="permission-info">
+                  <div class="permission-name">仅查看指定成员衣物</div>
+                  <div class="permission-desc">只能查看指定成员的衣物（如仅查看儿童衣物）</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 删除成员 -->
+        <div class="delete-section">
+          <div class="delete-card" onclick="openDeleteDialog()">
+            <div class="delete-icon">⚠️</div>
+            <div class="delete-content">
+              <div class="delete-title">删除成员</div>
+              <div class="delete-desc">删除后该成员的衣物将归入家庭共享</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部保存按钮 -->
+      <div class="bottom-save">
+        <button id="saveBtn" class="btn-save" onclick="saveMember()">保存修改</button>
+      </div>
+
+      <div id="deleteMask" class="proto-mask hidden"></div>
+      <div id="deleteDialog" class="proto-modal hidden">
+        <div class="proto-modal-header">
+          <div class="proto-modal-title">删除家庭成员？</div>
+        </div>
+        <div class="proto-modal-body">删除后该成员将失去共享衣帽库访问权限，衣物会转入家庭共享池。</div>
+        <div class="proto-modal-actions">
+          <button class="td-btn td-btn-secondary" onclick="closeDeleteDialog()">取消</button>
+          <button class="td-btn td-btn-danger" onclick="confirmDelete()">删除成员</button>
+        </div>
+      </div>
+
+      <div id="pageToast" class="td-toast hidden"></div>
+    </div>
+  </div>
+  <script>
+    const saveBtn = document.getElementById('saveBtn');
+    const memberName = document.getElementById('memberName');
+
+    function showToast(message) {
+      const toast = document.getElementById('pageToast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__memberToastTimer);
+      window.__memberToastTimer = setTimeout(() => toast.classList.add('hidden'), 1700);
+    }
+
+    function updateSaveState() {
+      saveBtn.disabled = memberName.value.trim().length === 0;
+    }
+
+    function saveMember() {
+      if (saveBtn.disabled) {
+        showToast('姓名不能为空');
+        return;
+      }
+      showToast('成员信息已保存');
+    }
+
+    function openDeleteDialog() {
+      document.getElementById('deleteMask').classList.remove('hidden');
+      document.getElementById('deleteDialog').classList.remove('hidden');
+    }
+
+    function closeDeleteDialog() {
+      document.getElementById('deleteMask').classList.add('hidden');
+      document.getElementById('deleteDialog').classList.add('hidden');
+    }
+
+    function confirmDelete() {
+      closeDeleteDialog();
+      showToast('成员已删除，正在返回家庭管理页');
+      setTimeout(() => {
+        location.href = 'family-manage.html';
+      }, 360);
+    }
+
+    document.querySelectorAll('.permission-option').forEach(option => {
+      option.addEventListener('click', () => {
+        document.querySelectorAll('.permission-option').forEach(item => item.classList.remove('active'));
+        option.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.style-tag').forEach(tag => {
+      tag.addEventListener('click', () => tag.classList.toggle('active'));
+    });
+
+    memberName.addEventListener('input', updateSaveState);
+    updateSaveState();
+    document.getElementById('deleteMask').addEventListener('click', closeDeleteDialog);
+  </script>
+</body>
+</html>
