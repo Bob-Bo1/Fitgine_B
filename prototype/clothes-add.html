@@ -61,29 +61,27 @@
       color: var(--td-gray-8);
     }
 
-    .upload-batch {
-      width: 100%;
-      padding: 12px;
-      background: var(--td-gray-2);
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      font-size: 14px;
-      color: var(--td-gray-8);
-      cursor: pointer;
-    }
-
-    /* 图片预览区 */
+    /* 图片预览区（单张原图） */
     .preview-section {
       padding: 0 16px 16px;
+    }
+
+    .preview-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+      margin-bottom: 10px;
     }
 
     .preview-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
+    }
+
+    .preview-grid-single {
+      grid-template-columns: 1fr;
+      max-width: 100%;
     }
 
     .preview-item {
@@ -102,14 +100,6 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-    }
-
-    .preview-item.add {
-      border: 1.5px dashed var(--td-gray-4);
-      background: var(--td-white);
-      font-size: 32px;
-      color: var(--td-gray-5);
-      cursor: pointer;
     }
 
     .preview-item.delete {
@@ -277,32 +267,6 @@
       color: var(--td-white);
     }
 
-    /* 细节图上传 */
-    .detail-images {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .detail-image-item {
-      width: 80px;
-      height: 80px;
-      background: var(--td-gray-2);
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 24px;
-      color: var(--td-gray-5);
-      cursor: pointer;
-      border: 1.5px dashed var(--td-gray-4);
-    }
-
-    .detail-image-item.uploaded {
-      border: none;
-      background: var(--td-primary-light);
-    }
-
     .field-tip {
       margin-top: 6px;
       font-size: 12px;
@@ -396,10 +360,6 @@
 
       .preview-item {
         font-size: 32px;
-      }
-
-      .preview-item.add {
-        font-size: 28px;
       }
 
       .ai-status {
@@ -515,24 +475,18 @@
               <div class="upload-btn-icon">📷</div>
               <span class="upload-btn-text">拍照上传</span>
             </div>
-            <div class="upload-btn" onclick="showToast('已模拟从相册导入 3 张图片')">
+            <div class="upload-btn" onclick="showToast('已模拟从相册导入 1 张原图')">
               <div class="upload-btn-icon" style="background: #FEF3E7;">🖼️</div>
               <span class="upload-btn-text">相册导入</span>
             </div>
-          </div>
-          <div class="upload-batch" onclick="startRecognition()">
-            <span>📁</span>
-            <span>批量上传（最多9张）</span>
           </div>
         </div>
 
         <!-- 图片预览 -->
         <div class="preview-section">
-          <div class="preview-grid">
+          <div class="preview-label">原图预览</div>
+          <div class="preview-grid preview-grid-single">
             <div class="preview-item">👔</div>
-            <div class="preview-item">👕</div>
-            <div class="preview-item">🧥</div>
-            <div class="preview-item add" onclick="showToast('继续添加细节图或同款照片')">+</div>
           </div>
         </div>
 
@@ -551,8 +505,8 @@
             <div class="accuracy-label">识别准确率</div>
           </div>
           <div class="accuracy-card">
-            <div class="accuracy-value">3</div>
-            <div class="accuracy-label">细节图已上传</div>
+            <div class="accuracy-value">1</div>
+            <div class="accuracy-label">原图已选</div>
           </div>
         </div>
 
@@ -638,15 +592,6 @@
             </div>
           </div>
 
-          <!-- 细节图 -->
-          <div class="form-group">
-            <label class="form-label">细节图</label>
-            <div class="detail-images">
-              <div class="detail-image-item uploaded">正面</div>
-              <div class="detail-image-item uploaded">背面</div>
-              <div class="detail-image-item">+</div>
-            </div>
-          </div>
         </div>
 
         <div id="recognitionLoading" class="proto-full-loading hidden">
@@ -682,15 +627,6 @@
     function updateSaveState() {
       const ok = requiredFields.every(field => field.textContent.trim()) && sizeInput.value.trim().length > 0;
       saveBtn.disabled = !ok;
-    }
-
-    function startRecognition() {
-      loading.classList.remove('hidden');
-      showToast('正在批量识别中');
-      setTimeout(() => {
-        loading.classList.add('hidden');
-        showToast('AI 已完成批量识别，请确认属性');
-      }, 1200);
     }
 
     function saveClothes() {

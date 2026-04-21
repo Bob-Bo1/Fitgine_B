@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tdesign_flutter/tdesign_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/ai/coze_weather_service.dart';
 import '../../core/ai/garment_recognition_service.dart';
@@ -1088,10 +1089,14 @@ class _AddClothesPageState extends State<AddClothesPage> {
   final GarmentRepository _garmentRepository = GarmentRepository();
   final GarmentRecognitionService _recognitionService = GarmentRecognitionService();
   final ImagePicker _imagePicker = ImagePicker();
+  static final Uuid _uuid = Uuid();
   XFile? _pickedImage;
   Uint8List? _previewBytes;
 
-  /// 与主图、识别接口相关的 UI 状态（不再固定显示「AI 已完成」）。
+  /// 选图时生成，与 Coze 请求体 `garment_id`、入库 `garments.id` 一致。
+  String? _recognitionGarmentId;
+
+  /// 与原图、识别接口相关的 UI 状态（不再固定显示「AI 已完成」）。
   _RecognitionPhase _recognitionPhase = _RecognitionPhase.manualNoEndpoint;
   String? _recognitionError;
   double? _lastRecognitionConfidence;
@@ -1254,9 +1259,11 @@ class _AddClothesPageState extends State<AddClothesPage> {
     if (!mounted) {
       return;
     }
+    final String newGid = _uuid.v4();
     setState(() {
       _pickedImage = file;
       _previewBytes = bytes;
+      _recognitionGarmentId = newGid;
       _aiTypeLine = null;
       _recognitionError = null;
       _lastRecognitionConfidence = null;
@@ -1279,9 +1286,22 @@ class _AddClothesPageState extends State<AddClothesPage> {
         context,
         'AI 正在识别衣物…',
         () async {
+          final String? uid = Supabase.instance.client.auth.currentUser?.id;
+          if (uid == null || uid.isEmpty) {
+            throw StateError('请先登录后再使用 AI 识别');
+          }
+          final String? gid = _recognitionGarmentId;
+          if (gid == null || gid.isEmpty) {
+            throw StateError('缺少 garment_id');
+          }
           final GarmentRecognitionResult r = await _recognitionService.recognize(
             imageBytes: bytes,
             mimeType: _contentTypeForXFile(file),
+            userId: uid,
+            garmentId: gid,
+            familyMemberLabels: _memberPickerOptions,
+            locale: Localizations.maybeLocaleOf(context)?.toLanguageTag() ??
+                'zh-CN',
           );
           if (!mounted) {
             return;
@@ -1328,22 +1348,6 @@ class _AddClothesPageState extends State<AddClothesPage> {
     );
     if (file != null) {
       await _applyPicked(file);
-    }
-  }
-
-  Future<void> _pickMultiple() async {
-    final List<XFile> files = await _imagePicker.pickMultiImage(
-      maxWidth: 2048,
-      imageQuality: 88,
-    );
-    if (files.isNotEmpty) {
-      await _applyPicked(files.first);
-      if (mounted) {
-        showFitGenieToast(
-          context,
-          '已选 ${files.length} 张，保存时以首张为主图',
-        );
-      }
     }
   }
 
@@ -1490,24 +1494,6 @@ class _AddClothesPageState extends State<AddClothesPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: _pickMultiple,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: AppTheme.gray1,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                '📁 批量上传（最多9张）',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: AppTheme.gray10),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -1519,7 +1505,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
-            '主图预览',
+            '原图预览',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -1541,7 +1527,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
                       alignment: Alignment.center,
                       padding: const EdgeInsets.all(16),
                       child: const Text(
-                        '请使用上方「拍照」或「相册」添加主图\n（连接 Supabase 时保存必填）',
+                        '请使用上方「拍照」或「相册」添加原图\n（连接 Supabase 时保存必填）',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 13, color: AppTheme.gray7),
                       ),
@@ -1567,7 +1553,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
             SizedBox(width: 12),
             Expanded(
               child: Text(
-                '请先拍照或从相册选择主图，将自动调用识别服务（若已配置）。',
+                '请先拍照或从相册选择原图，将自动调用识别服务（若已配置）。',
                 style: TextStyle(fontSize: 13, color: AppTheme.gray7),
               ),
             ),
@@ -1748,7 +1734,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  '主图状态',
+                  '原图状态',
                   style: TextStyle(fontSize: 12, color: AppTheme.gray7),
                 ),
               ],
@@ -1777,7 +1763,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
                   _recognitionPhase == _RecognitionPhase.succeeded &&
                           _lastRecognitionConfidence != null
                       ? '置信度'
-                      : '主图张数',
+                      : '原图张数',
                   style: const TextStyle(fontSize: 12, color: AppTheme.gray7),
                 ),
               ],
@@ -1913,21 +1899,6 @@ class _AddClothesPageState extends State<AddClothesPage> {
             '待清洗、送洗中的衣物默认不参与衣帽库「仅可穿」穿搭候选。',
             style: TextStyle(fontSize: 12, color: AppTheme.gray7),
           ),
-          const SizedBox(height: 20),
-          const _FieldLabel('细节图'),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: <Widget>[
-              _DetailImageChip(label: '正面', uploaded: true),
-              _DetailImageChip(label: '背面', uploaded: true),
-              _DetailImageChip(
-                label: '+',
-                uploaded: false,
-                onTap: () => showFitGenieToast(context, '可继续上传衣物细节图'),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -1948,7 +1919,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
       return;
     }
     if (_pickedImage == null || _previewBytes == null) {
-      showFitGenieToast(context, '请先上传主图（拍照或相册）');
+      showFitGenieToast(context, '请先上传原图（拍照或相册）');
       return;
     }
     final List<String> parts = _clothingTypeLine.split(RegExp(r'\s*-\s*'));
@@ -1958,7 +1929,12 @@ class _AddClothesPageState extends State<AddClothesPage> {
     Garment? saved;
     try {
       await runWithBlockingLoading(context, '正在上传图片并保存...', () async {
+        final String insertId =
+            (_recognitionGarmentId != null && _recognitionGarmentId!.isNotEmpty)
+                ? _recognitionGarmentId!
+                : _uuid.v4();
         final Garment g = await _garmentRepository.insertGarment(
+          id: insertId,
           name: name.isEmpty ? '未命名衣物' : name,
           category: _garmentCategory,
           typeDetail: _clothingTypeLine,
@@ -2138,7 +2114,7 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
             padding: const EdgeInsets.all(16),
             child: Text(
               widget.initialCategory == null || widget.initialCategory!.isEmpty
-                  ? '还没有衣物。点击右上角「添加」上传主图并保存。'
+                  ? '还没有衣物。点击右上角「添加」上传原图并保存。'
                   : '该分类下暂无衣物。',
               style: const TextStyle(fontSize: 13, color: AppTheme.gray7),
             ),
@@ -2225,9 +2201,6 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
   Garment? _garment;
   bool _loading = true;
   String? _loadError;
-
-  String _mainImage = '👔';
-  String _selectedThumb = '👔';
 
   @override
   void didChangeDependencies() {
@@ -2423,112 +2396,25 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
       );
     }
 
-    const List<String> thumbs = <String>['👔', '🧵', '🏷️'];
     return SurfaceCard(
-      child: Column(
-        children: <Widget>[
-          Container(
-            width: double.infinity,
-            height: 280,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: const LinearGradient(
-                colors: <Color>[Color(0xFFF8F9FA), Color(0xFFE8F0FE)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Stack(
-              children: <Widget>[
-                Center(
-                  child: Text(
-                    _mainImage,
-                    style: const TextStyle(fontSize: 120),
-                  ),
-                ),
-                Positioned(
-                  bottom: 16,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        '双指缩放查看',
-                        style: TextStyle(fontSize: 12, color: AppTheme.gray7),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      child: Container(
+        width: double.infinity,
+        height: 280,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: const LinearGradient(
+            colors: <Color>[Color(0xFFF8F9FA), Color(0xFFE8F0FE)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: <Widget>[
-                ...thumbs.map(
-                  (String emoji) => Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(() {
-                        _selectedThumb = emoji;
-                        _mainImage = emoji;
-                      }),
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: AppTheme.gray2,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: _selectedThumb == emoji
-                                ? AppTheme.brand
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 32),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => showFitGenieToast(context, '可继续上传衣物细节图'),
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.gray5),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Text(
-                      '+',
-                      style: TextStyle(fontSize: 24, color: AppTheme.gray6),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(24),
+        child: const Text(
+          '暂无原图\n请从添加页上传一张原图',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 15, color: AppTheme.gray7, height: 1.4),
+        ),
       ),
     );
   }
@@ -3170,44 +3056,6 @@ class _FakeSelectTile extends StatelessWidget {
         const SizedBox(height: 6),
         Text(hint, style: const TextStyle(fontSize: 12, color: AppTheme.gray7)),
       ],
-    );
-  }
-}
-
-class _DetailImageChip extends StatelessWidget {
-  const _DetailImageChip({
-    required this.label,
-    required this.uploaded,
-    this.onTap,
-  });
-
-  final String label;
-  final bool uploaded;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 80,
-        height: 80,
-        decoration: BoxDecoration(
-          color: uploaded ? AppTheme.brandLight : AppTheme.gray1,
-          borderRadius: BorderRadius.circular(8),
-          border: uploaded ? null : Border.all(color: AppTheme.gray5),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: uploaded ? 14 : 24,
-            color: uploaded ? AppTheme.brand : AppTheme.gray6,
-            fontWeight: uploaded ? FontWeight.w500 : FontWeight.w400,
-          ),
-        ),
-      ),
     );
   }
 }

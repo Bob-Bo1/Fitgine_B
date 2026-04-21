@@ -34,7 +34,7 @@ class Garment {
   final String? color;
   final String? material;
   final String? memberLabel;
-  /// Storage object path in bucket `garment-images` (private; load via signed URL).
+  /// 原图：bucket `garment-images` 内 Storage 路径（私有桶；通过签名 URL 加载）。
   final String? imagePath;
   final DateTime? createdAt;
 

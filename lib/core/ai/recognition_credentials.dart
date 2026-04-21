@@ -6,8 +6,16 @@ import 'package:flutter/services.dart';
 ///
 /// **请求（POST JSON）**
 /// ```json
-/// { "image_base64": "<base64>", "mime_type": "image/jpeg" }
+/// {
+///   "image_base64": "<base64>",
+///   "mime_type": "image/jpeg",
+///   "user_id": "<当前用户 UUID>",
+///   "garment_id": "<预生成衣物 UUID>",
+///   "family_member_labels": ["爸爸","妈妈"],
+///   "locale": "zh-CN"
+/// }
 /// ```
+/// （后两项可选。）
 ///
 /// **响应（JSON，可包一层 `data` / `result`）示例**
 /// ```json

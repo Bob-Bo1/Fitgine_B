@@ -6,7 +6,7 @@ import '../../core/supabase/supabase_credentials.dart';
 import '../../core/wardrobe/garment_constants.dart';
 import '../models/garment.dart';
 
-/// Private bucket; paths are `{user_id}/{garment_id}.{ext}`.
+/// Private bucket; 原图路径为 `{user_id}/{garment_id}.{ext}`。
 const String kGarmentImageBucket = 'garment-images';
 
 class GarmentRepository {
@@ -60,6 +60,7 @@ class GarmentRepository {
   }
 
   Future<Garment> insertGarment({
+    String? id,
     required String name,
     required String category,
     String? typeDetail,
@@ -79,8 +80,10 @@ class GarmentRepository {
     if (c == null || uid == null) {
       throw StateError('Not signed in');
     }
+    final String? resolvedId = id?.trim();
     final Map<String, dynamic> payload = <String, dynamic>{
       'user_id': uid,
+      if (resolvedId != null && resolvedId.isNotEmpty) 'id': resolvedId,
       ...Garment(
         id: '',
         userId: uid,

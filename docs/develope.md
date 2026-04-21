@@ -108,7 +108,7 @@ create trigger on_auth_user_created
 create table clothes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users not null,
-  image_url text not null, -- 衣物主图URL
+  image_url text not null, -- 衣物原图 URL
   type text not null, -- 上衣/裤子/外套/裙子/鞋子/配饰
   subtype text, -- 短袖/卫衣/牛仔裤等
   color text,
