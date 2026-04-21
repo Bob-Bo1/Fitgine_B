@@ -33,6 +33,8 @@ enum _RecognitionPhase {
   succeeded,
   failed,
   manualNoEndpoint,
+  /// 用户关闭「AI 识别」：不上传万相/Coze，原图即主图，参数手写。
+  manualNoAi,
 }
 
 enum _AddClothesStepVisual {
@@ -741,14 +743,12 @@ class AddClothesPage extends StatefulWidget {
 }
 
 class _AddClothesPageState extends State<AddClothesPage> {
-  final TextEditingController _sizeController = TextEditingController(
-    text: 'XL / 175/92A',
-  );
+  final TextEditingController _sizeController = TextEditingController();
 
-  final Set<String> _selectedSeasons = <String>{'夏季'};
-  final Set<String> _selectedStyles = <String>{'简约'};
-  final Set<String> _selectedFrequency = <String>{'高频'};
-  final Set<String> _selectedWashStatus = <String>{'可直接穿着'};
+  final Set<String> _selectedSeasons = <String>{};
+  final Set<String> _selectedStyles = <String>{};
+  final Set<String> _selectedFrequency = <String>{};
+  final Set<String> _selectedWashStatus = <String>{};
 
   double _warmth = 0.6;
 
@@ -759,7 +759,14 @@ class _AddClothesPageState extends State<AddClothesPage> {
 
   String _selectedMember = _memberPickerOptions.first;
 
-  String _garmentCategory = kGarmentCategories.first;
+  /// 为 null 表示尚未选择（保存前必选）。
+  String? _garmentCategory;
+
+  /// 默认开启；关闭后选图不走万相/Coze，原图即主图，参数由用户填写。
+  bool _aiRecognitionEnabled = true;
+
+  /// 为 true 时「衣物类型」展示为「请选择」（关闭 AI 选图后或初始未录入）。
+  bool _needsClothingTypeChoice = true;
   String? _selectedColor;
   String? _selectedMaterial;
 
@@ -773,10 +780,15 @@ class _AddClothesPageState extends State<AddClothesPage> {
   int _typePresetIndex = 0;
   /// 识别结果覆盖预设；用户再点「衣物类型」切换预设时会清空。
   String? _aiTypeLine;
-  String get _clothingTypeLine =>
-      (_aiTypeLine != null && _aiTypeLine!.trim().isNotEmpty)
-          ? _aiTypeLine!.trim()
-          : _typePresets[_typePresetIndex];
+  String get _clothingTypeLine {
+    if (_needsClothingTypeChoice) {
+      return '请选择';
+    }
+    if (_aiTypeLine != null && _aiTypeLine!.trim().isNotEmpty) {
+      return _aiTypeLine!.trim();
+    }
+    return _typePresets[_typePresetIndex];
+  }
 
   /// 下拉可选：预设 + 当前识别结果（若有且与预设不重复）。
   List<String> get _typePickerOptions {
@@ -878,8 +890,9 @@ class _AddClothesPageState extends State<AddClothesPage> {
     final int presetIndex = _typePresets.indexOf(trimmed);
     final List<String> seg = trimmed.split(RegExp(r'\s*-\s*'));
     final String categoryGuess =
-        seg.isNotEmpty ? normalizeGarmentCategory(seg.first) : _garmentCategory;
+        seg.isNotEmpty ? normalizeGarmentCategory(seg.first) : (_garmentCategory ?? kGarmentCategories.first);
     setState(() {
+      _needsClothingTypeChoice = false;
       if (presetIndex >= 0) {
         _aiTypeLine = null;
         _typePresetIndex = presetIndex;
@@ -983,7 +996,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
     await _pickFromSheet(
       title: '选择衣物品类',
       options: kGarmentCategories,
-      current: _garmentCategory,
+      current: _garmentCategory ?? '',
       onChanged: (String v) => setState(() => _garmentCategory = v),
     );
   }
@@ -1133,7 +1146,8 @@ class _AddClothesPageState extends State<AddClothesPage> {
             _buildPreviewGrid(),
             const SizedBox(height: 12),
             _buildRecognitionState(),
-            if (_recognitionPhase == _RecognitionPhase.succeeded &&
+            if ((_recognitionPhase == _RecognitionPhase.succeeded ||
+                    _recognitionPhase == _RecognitionPhase.manualNoAi) &&
                 _masterImageBytes != null) ...<Widget>[
               const SizedBox(height: 12),
               _buildMasterImagePreview(),
@@ -1164,6 +1178,8 @@ class _AddClothesPageState extends State<AddClothesPage> {
                 size: TDButtonSize.large,
                 theme: TDButtonTheme.primary,
                 disabled: _sizeController.text.trim().isEmpty ||
+                    _garmentCategory == null ||
+                    _needsClothingTypeChoice ||
                     (SupabaseCredentials.isConfigured &&
                         _previewBytes == null),
                 onTap: _saveClothes,
@@ -1218,6 +1234,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
   }
 
   void _mapRecognitionToForm(GarmentRecognitionResult r) {
+    _needsClothingTypeChoice = false;
     _lastRecognitionConfidence = r.confidence;
     _aiTypeLine = r.typeLine;
     final List<String> tparts = r.typeLine.split(RegExp(r'\s*-\s*'));
@@ -1287,6 +1304,37 @@ class _AddClothesPageState extends State<AddClothesPage> {
       return;
     }
     final String newGid = _uuid.v4();
+    final String originalMime = _contentTypeForXFile(file);
+
+    if (!_aiRecognitionEnabled) {
+      setState(() {
+        _pickedImage = file;
+        _previewBytes = bytes;
+        _recognitionGarmentId = newGid;
+        _recognitionError = null;
+        _lastRecognitionConfidence = null;
+        _aiTypeLine = null;
+        _typePresetIndex = 0;
+        _garmentCategory = null;
+        _needsClothingTypeChoice = true;
+        _selectedColor = null;
+        _selectedMaterial = null;
+        _selectedSeasons.clear();
+        _selectedStyles.clear();
+        _selectedFrequency.clear();
+        _selectedWashStatus.clear();
+        _warmth = 0.5;
+        _sizeController.clear();
+        _masterImageBytes = bytes;
+        _masterMimeType = originalMime;
+        _recognitionPhase = _RecognitionPhase.manualNoAi;
+      });
+      if (mounted) {
+        showFitGenieToast(context, '已添加图片，请手动选择衣物品类并填写参数');
+      }
+      return;
+    }
+
     setState(() {
       _pickedImage = file;
       _previewBytes = bytes;
@@ -1294,6 +1342,8 @@ class _AddClothesPageState extends State<AddClothesPage> {
       _masterMimeType = null;
       _recognitionGarmentId = newGid;
       _aiTypeLine = null;
+      _garmentCategory = null;
+      _needsClothingTypeChoice = true;
       _recognitionError = null;
       _lastRecognitionConfidence = null;
       _recognitionPhase = RecognitionCredentials.isConfigured
@@ -1349,7 +1399,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
               recognizeBytes = q.bytes;
               recognizeMime = q.mimeType;
             } catch (e, st) {
-              debugPrint('Qwen 主图跳过，改用原图识别: $e\n$st');
+              debugPrint('万相主图跳过，改用原图识别: $e\n$st');
             }
           }
 
@@ -1444,6 +1494,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
         }
         return _AddClothesStepVisual.upcoming;
       case _RecognitionPhase.manualNoEndpoint:
+      case _RecognitionPhase.manualNoAi:
         if (index == 0) {
           return _AddClothesStepVisual.done;
         }
@@ -1461,7 +1512,8 @@ class _AddClothesPageState extends State<AddClothesPage> {
     }
     if (index == 2) {
       return _recognitionPhase == _RecognitionPhase.succeeded ||
-          _recognitionPhase == _RecognitionPhase.manualNoEndpoint;
+          _recognitionPhase == _RecognitionPhase.manualNoEndpoint ||
+          _recognitionPhase == _RecognitionPhase.manualNoAi;
     }
     return false;
   }
@@ -1534,7 +1586,43 @@ class _AddClothesPageState extends State<AddClothesPage> {
   Widget _buildUploadPanel() {
     return SurfaceCard(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'AI 识别',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.gray10,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        '开启：万相主图与 Coze 识别；关闭：仅上传图片，手动填写参数',
+                        style: TextStyle(fontSize: 12, color: AppTheme.gray7, height: 1.35),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch.adaptive(
+                  value: _aiRecognitionEnabled,
+                  activeTrackColor: AppTheme.brand,
+                  onChanged: (bool v) {
+                    setState(() => _aiRecognitionEnabled = v);
+                  },
+                ),
+              ],
+            ),
+          ),
           Row(
             children: <Widget>[
               Expanded(
@@ -1601,7 +1689,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
     );
   }
 
-  /// 识别成功且已生成主图（千问或 Coze）时展示，便于核对白底/商品图效果。
+  /// 识别成功且已生成主图（万相或 Coze）时展示，便于核对白底/商品图效果。
   Widget _buildMasterImagePreview() {
     final Uint8List? bytes = _masterImageBytes;
     if (bytes == null || bytes.isEmpty) {
@@ -1649,14 +1737,16 @@ class _AddClothesPageState extends State<AddClothesPage> {
           color: AppTheme.gray1,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: const Row(
+        child: Row(
           children: <Widget>[
-            Icon(Icons.photo_outlined, color: AppTheme.gray7, size: 28),
-            SizedBox(width: 12),
+            const Icon(Icons.photo_outlined, color: AppTheme.gray7, size: 28),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
-                '请先拍照或从相册选择原图，将自动调用识别服务（若已配置）。',
-                style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+                _aiRecognitionEnabled
+                    ? '请先拍照或从相册选择原图；若已配置识别服务将自动调用万相主图与 Coze。'
+                    : '请先拍照或从相册选择原图；当前已关闭 AI，将仅上传图片并由您手动填写参数。',
+                style: const TextStyle(fontSize: 13, color: AppTheme.gray7),
               ),
             ),
           ],
@@ -1770,6 +1860,45 @@ class _AddClothesPageState extends State<AddClothesPage> {
             ],
           ),
         );
+      case _RecognitionPhase.manualNoAi:
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEFF6FF),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(Icons.touch_app_outlined, color: AppTheme.brand, size: 26),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '未使用 AI 识别',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.gray10,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      '原图与主图相同，请手动选择衣物品类并填写下方参数后保存。',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.gray7,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
       case _RecognitionPhase.manualNoEndpoint:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1787,7 +1916,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      '未配置识别接口：请手动选择衣物类型与标签；保存后仍会上传真实照片到 Supabase。',
+                      '未配置识别接口：请手动选择衣物品类与标签；保存后仍会上传真实照片到 Supabase。',
                       style: TextStyle(
                         fontSize: 13,
                         color: AppTheme.gray7,
@@ -1890,7 +2019,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
           const SizedBox(height: 20),
           const _FieldLabel('衣物品类 *'),
           _FakeSelectTile(
-            value: _garmentCategory,
+            value: _garmentCategory ?? '请选择',
             hint: '衣服/裤子/外套/鞋/包，用于衣橱分类与穿搭组合。',
             onTap: _showCategoryPicker,
           ),
@@ -2007,11 +2136,23 @@ class _AddClothesPageState extends State<AddClothesPage> {
   }
 
   Future<void> _saveClothes() async {
+    if (_garmentCategory == null || _garmentCategory!.trim().isEmpty) {
+      showFitGenieToast(context, '请先选择衣物品类');
+      return;
+    }
+    if (_needsClothingTypeChoice) {
+      showFitGenieToast(context, '请先选择衣物类型');
+      return;
+    }
     if (_sizeController.text.trim().isEmpty) {
-      showFitGenieToast(context, '请先补充必填信息');
+      showFitGenieToast(context, '请先补充必填信息（尺寸等）');
       return;
     }
     if (!SupabaseCredentials.isConfigured) {
+      if (_pickedImage == null || _previewBytes == null) {
+        showFitGenieToast(context, '请先上传原图（拍照或相册）');
+        return;
+      }
       showFitGenieToast(context, '衣物已保存到家庭衣帽库', success: true);
       await Future<void>.delayed(const Duration(milliseconds: 360));
       if (!mounted) {
@@ -2038,14 +2179,16 @@ class _AddClothesPageState extends State<AddClothesPage> {
         final Garment g = await _garmentRepository.insertGarment(
           id: insertId,
           name: name.isEmpty ? '未命名衣物' : name,
-          category: _garmentCategory,
+          category: _garmentCategory!,
           typeDetail: _clothingTypeLine,
           sizeLabel: _sizeController.text.trim(),
           warmth: _warmth,
           seasons: _selectedSeasons.toList(),
           styles: _selectedStyles.toList(),
-          frequency: _selectedFrequency.first,
-          washStatus: _selectedWashStatus.first,
+          frequency:
+              _selectedFrequency.isEmpty ? null : _selectedFrequency.first,
+          washStatus:
+              _selectedWashStatus.isEmpty ? null : _selectedWashStatus.first,
           color: _selectedColor,
           material: _selectedMaterial,
           memberLabel: _selectedMember,

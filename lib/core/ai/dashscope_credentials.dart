@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-/// 阿里云 DashScope（千问图像等）API Key。
+/// 阿里云 DashScope（万相图像等）API Key。
 ///
 /// 配置：`DASHSCOPE_API_KEY`（`--dart-define` 或与识别密钥同文件
 /// `assets/recognition_runtime.json` / `tool/recognition_secrets.json`）。

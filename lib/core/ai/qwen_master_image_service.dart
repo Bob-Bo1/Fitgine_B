@@ -9,14 +9,26 @@ import 'dashscope_credentials.dart';
 const String kDashScopeMultimodalGenerationBeijing =
     'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation';
 
-/// 默认：`qwen-image-2.0`；可 `--dart-define=QWEN_IMAGE_MODEL=qwen-image-2.0-pro`。
-const String kQwenImageModelDefault = 'qwen-image-2.0';
+/// 默认：万相 `wan2.7-image`；可 `--dart-define=QWEN_IMAGE_MODEL=wan2.7-image-pro` 等覆盖。
+const String kQwenImageModelDefault = 'wan2.7-image';
 
-/// 主图编辑指令（中文，≤800 字）。
+/// 主图编辑指令（中文，≤800 字）：透明底、单件、五类择一、电商展示角度见文内。
 const String kMasterImageEditPrompt =
-    '将图中衣物作为唯一主体：去除杂乱背景，改为干净白底或透明背景效果，衣物完整居中，构图适合手机购物 App 列表与详情页展示，类似电商商品图。保持真实颜色与款式，不添加水印、文字、价格标签或装饰边框。';
+    '先判断原图主体属于哪一类：衣服（上装）、裤子、首饰、外套、鞋。一次只输出这一类里的一件商品，不要凭空画出原图没有的服饰或配饰，不要成套搭配。'
+    '若画面里同时出现多件或多类，只保留视觉占比最大的那一件，其余去掉。若有人物，去掉人体，只保留这一件商品。'
+    '抠图：背景全透明，仅保留商品与必要投影，不要白底或灰底。'
+    '摆拍成电商主图：光线柔和均匀、居中、材质清晰；衣服、裤子、首饰、外套用正视图（正面展示）；鞋用约 45° 俯视。'
+    '保持款式与颜色真实，不添加水印、文字、标价或装饰框。';
 
-/// 千问图像 API 返回的「主图」结果（通常为 PNG 字节）。
+/// 与 [kMasterImageEditPrompt] 配套的负面描述（英文便于多数图像模型解析）。
+const String _kMasterImageNegativePrompt =
+    'white background, gray background, solid backdrop, gradient background, '
+    'human body, face, skin, hands, feet, hair, '
+    'watermark, text, logo, price tag, frame, heavy blur, '
+    'multiple garments, full outfit, coordinated look, extra clothing, lookbook, '
+    'deformed product';
+
+/// DashScope 万相图像 API 返回的「主图」结果（通常为 PNG 字节）。
 class QwenMasterImageResult {
   const QwenMasterImageResult({
     required this.bytes,
@@ -27,7 +39,7 @@ class QwenMasterImageResult {
   final String mimeType;
 }
 
-/// 调用 DashScope [multimodal-generation](https://help.aliyun.com/zh/model-studio/) 生成展示用主图。
+/// 调用 DashScope 万相 [multimodal-generation](https://help.aliyun.com/zh/model-studio/wan-image-edit) 生成展示用主图。
 ///
 /// 入参为 `data:{mime};base64,...`；出参为临时 URL，服务内会 [http.get] 拉取为字节。
 class QwenMasterImageService {
@@ -79,8 +91,8 @@ class QwenMasterImageService {
       },
       'parameters': <String, dynamic>{
         'n': 1,
-        'negative_prompt': ' ',
-        'prompt_extend': true,
+        'negative_prompt': _kMasterImageNegativePrompt,
+        'prompt_extend': false,
         'watermark': false,
       },
     };
@@ -98,12 +110,12 @@ class QwenMasterImageService {
         .timeout(const Duration(seconds: 180));
 
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception('千问图像 HTTP ${res.statusCode}: ${res.body}');
+      throw Exception('万相图像 HTTP ${res.statusCode}: ${res.body}');
     }
 
     final dynamic decoded = jsonDecode(res.body);
     if (decoded is! Map<String, dynamic>) {
-      throw FormatException('千问响应不是 JSON 对象: ${res.body}');
+      throw FormatException('万相响应不是 JSON 对象: ${res.body}');
     }
 
     final String? url = _firstImageUrl(decoded);
@@ -111,9 +123,9 @@ class QwenMasterImageService {
       final dynamic errCode = decoded['code'];
       final dynamic errMsg = decoded['message'] ?? decoded['msg'];
       if (errCode != null || errMsg != null) {
-        throw Exception('千问: $errCode ${errMsg ?? ''}');
+        throw Exception('万相: $errCode ${errMsg ?? ''}');
       }
-      throw FormatException('千问响应中未找到输出图片 URL: ${res.body}');
+      throw FormatException('万相响应中未找到输出图片 URL: ${res.body}');
     }
 
     final http.Response img = await http

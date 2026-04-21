@@ -2,7 +2,7 @@
 
 客户端实现见 `lib/core/ai/garment_recognition_service.dart`；HTTP 契约与 `--dart-define` 见 `lib/core/ai/recognition_credentials.dart`。
 
-若抠图改由 **阿里云千问图像（DashScope）** 在 App 或独立服务中完成，见 [`qwen_dashscope_master_image.md`](qwen_dashscope_master_image.md)（含 **`DASHSCOPE_API_KEY` 填写位置**）。
+若抠图改由 **阿里云万相图像（DashScope Wan）** 在 App 或独立服务中完成，见 [`qwen_dashscope_master_image.md`](qwen_dashscope_master_image.md)（含 **`DASHSCOPE_API_KEY` 填写位置**）。
 
 本文件描述需在 **扣子（Coze）控制台** 人工完成的配置（仓库内无工作流 DSL）。
 
