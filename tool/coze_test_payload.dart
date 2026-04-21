@@ -1,4 +1,5 @@
 // 将本地照片编码为与 App 一致的 Coze 识别请求 JSON，用于真实识别效果测试。
+// 成功响应可能含 master_image_base64 / master_mime_type（工作流两阶段：原图→主图→属性）。
 //
 // 用法（在项目根目录）：
 //   dart run tool/coze_test_payload.dart path/to/photo.jpg

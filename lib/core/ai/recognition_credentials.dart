@@ -18,8 +18,11 @@ import 'package:flutter/services.dart';
 /// （后两项可选。）
 ///
 /// **响应（JSON，可包一层 `data` / `result`）示例**
+/// 工作流宜两阶段：先由原图生成主图（抠图/展示优化），再用主图产出属性；主图字段可与 `data` 并列或在 `data` 内。
 /// ```json
 /// {
+///   "master_image_base64": "<png 或 jpeg base64，可选>",
+///   "master_mime_type": "image/png",
 ///   "category": "衣服",
 ///   "name": "休闲T恤",
 ///   "type_detail": "衣服 - 休闲T恤",
@@ -34,6 +37,7 @@ import 'package:flutter/services.dart';
 ///   "confidence": 0.88
 /// }
 /// ```
+/// 无主图时省略 `master_image_base64`，App 仅保存原图。
 ///
 /// **方式 C（Android 调试推荐）**：`android/app/build.gradle.kts` 在 `compileFlutterBuild*`
 /// 前把 `tool/recognition_secrets.json` 复制到 `assets/recognition_runtime.json`，启动时

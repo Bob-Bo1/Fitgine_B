@@ -6,7 +6,7 @@ import '../../core/supabase/supabase_credentials.dart';
 import '../../core/wardrobe/garment_constants.dart';
 import '../models/garment.dart';
 
-/// Private bucket; 原图路径为 `{user_id}/{garment_id}.{ext}`。
+/// Private bucket; 原图 `{user_id}/{garment_id}_original.{ext}`，主图 `{user_id}/{garment_id}_master.{ext}`。
 const String kGarmentImageBucket = 'garment-images';
 
 class GarmentRepository {
@@ -107,16 +107,24 @@ class GarmentRepository {
     return Garment.fromJson(row);
   }
 
-  Future<void> setGarmentImagePath(String garmentId, String imagePath) async {
+  Future<void> setGarmentImagePaths(
+    String garmentId, {
+    required String originalPath,
+    String? masterPath,
+  }) async {
     final SupabaseClient? c = _client;
     final String? uid = c?.auth.currentUser?.id;
     if (c == null || uid == null) {
       throw StateError('Not signed in');
     }
-    await c.from('garments').update(<String, dynamic>{
-      'image_path': imagePath,
+    final Map<String, dynamic> patch = <String, dynamic>{
+      'image_path': originalPath,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', garmentId).eq('user_id', uid);
+    };
+    if (masterPath != null && masterPath.trim().isNotEmpty) {
+      patch['image_path_master'] = masterPath.trim();
+    }
+    await c.from('garments').update(patch).eq('id', garmentId).eq('user_id', uid);
   }
 
   /// Uploads bytes to [storagePath] and returns the same path for storing on [Garment.imagePath].
@@ -161,13 +169,21 @@ class GarmentRepository {
     }
     final Map<String, dynamic>? row = await c
         .from('garments')
-        .select('image_path')
+        .select('image_path,image_path_master')
         .eq('id', garmentId)
         .eq('user_id', uid)
         .maybeSingle();
     final String? imagePath = row?['image_path'] as String?;
+    final String? imagePathMaster = row?['image_path_master'] as String?;
+    final List<String> toRemove = <String>[];
     if (imagePath != null && imagePath.isNotEmpty) {
-      await c.storage.from(kGarmentImageBucket).remove(<String>[imagePath]);
+      toRemove.add(imagePath);
+    }
+    if (imagePathMaster != null && imagePathMaster.isNotEmpty) {
+      toRemove.add(imagePathMaster);
+    }
+    if (toRemove.isNotEmpty) {
+      await c.storage.from(kGarmentImageBucket).remove(toRemove);
     }
     await c.from('garments').delete().eq('id', garmentId).eq('user_id', uid);
   }

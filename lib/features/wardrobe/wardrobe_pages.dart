@@ -7,7 +7,9 @@ import 'package:tdesign_flutter/tdesign_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/ai/coze_weather_service.dart';
+import '../../core/ai/dashscope_credentials.dart';
 import '../../core/ai/garment_recognition_service.dart';
+import '../../core/ai/qwen_master_image_service.dart';
 import '../../core/ai/recognition_credentials.dart';
 import '../../core/ai/weather_credentials.dart';
 import '../../core/router/app_routes.dart';
@@ -1088,10 +1090,15 @@ class _AddClothesPageState extends State<AddClothesPage> {
 
   final GarmentRepository _garmentRepository = GarmentRepository();
   final GarmentRecognitionService _recognitionService = GarmentRecognitionService();
+  final QwenMasterImageService _qwenMasterImageService = QwenMasterImageService();
   final ImagePicker _imagePicker = ImagePicker();
   static final Uuid _uuid = Uuid();
   XFile? _pickedImage;
   Uint8List? _previewBytes;
+
+  /// Coze 返回的主图（抠图）；无则保存时仅上传原图。
+  Uint8List? _masterImageBytes;
+  String? _masterMimeType;
 
   /// 选图时生成，与 Coze 请求体 `garment_id`、入库 `garments.id` 一致。
   String? _recognitionGarmentId;
@@ -1126,6 +1133,11 @@ class _AddClothesPageState extends State<AddClothesPage> {
             _buildPreviewGrid(),
             const SizedBox(height: 12),
             _buildRecognitionState(),
+            if (_recognitionPhase == _RecognitionPhase.succeeded &&
+                _masterImageBytes != null) ...<Widget>[
+              const SizedBox(height: 12),
+              _buildMasterImagePreview(),
+            ],
             const SizedBox(height: 12),
             _buildAccuracyRow(),
             const SizedBox(height: 12),
@@ -1188,6 +1200,21 @@ class _AddClothesPageState extends State<AddClothesPage> {
       return 'jpg';
     }
     return ext;
+  }
+
+  /// 主图上传扩展名（随 Coze 返回的 MIME）。
+  String _extForMasterMime(String? mime) {
+    final String c = (mime ?? '').toLowerCase();
+    if (c.contains('png')) {
+      return 'png';
+    }
+    if (c.contains('webp')) {
+      return 'webp';
+    }
+    if (c.contains('jpeg') || c.contains('jpg')) {
+      return 'jpg';
+    }
+    return 'png';
   }
 
   void _mapRecognitionToForm(GarmentRecognitionResult r) {
@@ -1263,6 +1290,8 @@ class _AddClothesPageState extends State<AddClothesPage> {
     setState(() {
       _pickedImage = file;
       _previewBytes = bytes;
+      _masterImageBytes = null;
+      _masterMimeType = null;
       _recognitionGarmentId = newGid;
       _aiTypeLine = null;
       _recognitionError = null;
@@ -1284,7 +1313,9 @@ class _AddClothesPageState extends State<AddClothesPage> {
     try {
       await runWithBlockingLoading(
         context,
-        'AI 正在识别衣物…',
+        DashScopeCredentials.isConfigured
+            ? '生成主图并识别衣物…'
+            : 'AI 正在识别衣物…',
         () async {
           final String? uid = Supabase.instance.client.auth.currentUser?.id;
           if (uid == null || uid.isEmpty) {
@@ -1294,20 +1325,49 @@ class _AddClothesPageState extends State<AddClothesPage> {
           if (gid == null || gid.isEmpty) {
             throw StateError('缺少 garment_id');
           }
+          if (!mounted) {
+            return;
+          }
+          final String recognitionLocale =
+              Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? 'zh-CN';
+
+          final String originalMime = _contentTypeForXFile(file);
+          Uint8List recognizeBytes = bytes;
+          String recognizeMime = originalMime;
+          Uint8List? qwenMasterBytes;
+          String? qwenMasterMime;
+
+          if (DashScopeCredentials.isConfigured) {
+            try {
+              final QwenMasterImageResult q =
+                  await _qwenMasterImageService.generateMasterImage(
+                imageBytes: bytes,
+                mimeType: originalMime,
+              );
+              qwenMasterBytes = q.bytes;
+              qwenMasterMime = q.mimeType;
+              recognizeBytes = q.bytes;
+              recognizeMime = q.mimeType;
+            } catch (e, st) {
+              debugPrint('Qwen 主图跳过，改用原图识别: $e\n$st');
+            }
+          }
+
           final GarmentRecognitionResult r = await _recognitionService.recognize(
-            imageBytes: bytes,
-            mimeType: _contentTypeForXFile(file),
+            imageBytes: recognizeBytes,
+            mimeType: recognizeMime,
             userId: uid,
             garmentId: gid,
             familyMemberLabels: _memberPickerOptions,
-            locale: Localizations.maybeLocaleOf(context)?.toLanguageTag() ??
-                'zh-CN',
+            locale: recognitionLocale,
           );
           if (!mounted) {
             return;
           }
           setState(() {
             _mapRecognitionToForm(r);
+            _masterImageBytes = qwenMasterBytes ?? r.masterImageBytes;
+            _masterMimeType = qwenMasterMime ?? r.masterMimeType;
             _recognitionPhase = _RecognitionPhase.succeeded;
             _recognitionError = null;
           });
@@ -1324,6 +1384,8 @@ class _AddClothesPageState extends State<AddClothesPage> {
       setState(() {
         _recognitionPhase = _RecognitionPhase.failed;
         _recognitionError = '$e';
+        _masterImageBytes = null;
+        _masterMimeType = null;
       });
       showFitGenieToast(context, '识别失败，请手动填写：$e');
     }
@@ -1532,6 +1594,46 @@ class _AddClothesPageState extends State<AddClothesPage> {
                         style: TextStyle(fontSize: 13, color: AppTheme.gray7),
                       ),
                     ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 识别成功且已生成主图（千问或 Coze）时展示，便于核对白底/商品图效果。
+  Widget _buildMasterImagePreview() {
+    final Uint8List? bytes = _masterImageBytes;
+    if (bytes == null || bytes.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            '主图预览',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.gray10,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '用于列表与详情展示；未生成主图时将与原图一致。',
+            style: TextStyle(fontSize: 12, color: AppTheme.gray7.withValues(alpha: 0.9)),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Image.memory(
+                bytes,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
             ),
           ),
         ],
@@ -1949,14 +2051,30 @@ class _AddClothesPageState extends State<AddClothesPage> {
           memberLabel: _selectedMember,
         );
         final String uid = Supabase.instance.client.auth.currentUser!.id;
-        final String ext = _extForXFile(_pickedImage!);
-        final String storagePath = '$uid/${g.id}.$ext';
+        final String extOrig = _extForXFile(_pickedImage!);
+        final String originalPath = '$uid/${g.id}_original.$extOrig';
         await _garmentRepository.uploadGarmentImageBytes(
-          storagePath: storagePath,
+          storagePath: originalPath,
           bytes: _previewBytes!,
           contentType: _contentTypeForXFile(_pickedImage!),
         );
-        await _garmentRepository.setGarmentImagePath(g.id, storagePath);
+        String? masterPath;
+        final Uint8List? masterBytes = _masterImageBytes;
+        if (masterBytes != null && masterBytes.isNotEmpty) {
+          final String masterCt = _masterMimeType ?? 'image/png';
+          final String masterExt = _extForMasterMime(masterCt);
+          masterPath = '$uid/${g.id}_master.$masterExt';
+          await _garmentRepository.uploadGarmentImageBytes(
+            storagePath: masterPath,
+            bytes: masterBytes,
+            contentType: masterCt,
+          );
+        }
+        await _garmentRepository.setGarmentImagePaths(
+          g.id,
+          originalPath: originalPath,
+          masterPath: masterPath,
+        );
         saved = g;
       });
       if (!mounted || saved == null) {
@@ -2153,7 +2271,7 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
                         child: ColoredBox(
                           color: AppTheme.gray2,
                           child: GarmentSignedImage(
-                            imagePath: g.imagePath,
+                            imagePath: g.displayImagePath,
                             fit: BoxFit.cover,
                           ),
                         ),
@@ -2328,6 +2446,8 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
             const SizedBox(height: 12),
             _buildInfoCard(),
             const SizedBox(height: 12),
+            _buildOriginalImageSection(),
+            const SizedBox(height: 12),
             _buildTagCard(),
             const SizedBox(height: 12),
             _buildStatsCard(),
@@ -2367,7 +2487,7 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
   Widget _buildImageSection() {
     final Garment? g = _garment;
     if (g != null) {
-      final String? path = g.imagePath;
+      final String? path = g.displayImagePath;
       return SurfaceCard(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
@@ -2415,6 +2535,45 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 15, color: AppTheme.gray7, height: 1.4),
         ),
+      ),
+    );
+  }
+
+  /// 原图（用户拍摄/相册）；与顶部主图区分。
+  Widget _buildOriginalImageSection() {
+    final Garment? g = _garment;
+    if (g == null) {
+      return const SizedBox.shrink();
+    }
+    final String? orig = g.imagePath;
+    if (orig == null || orig.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            '原图',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.gray10,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: GarmentSignedImage(
+                imagePath: orig,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app/fitgenie_app.dart';
+import 'core/ai/dashscope_credentials.dart';
 import 'core/ai/recognition_credentials.dart';
 import 'core/ai/weather_credentials.dart';
 import 'core/supabase/supabase_init.dart';
@@ -9,6 +10,7 @@ import 'core/supabase/supabase_init.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await RecognitionCredentials.preloadRuntimeSecrets();
+  await DashScopeCredentials.preloadRuntimeSecrets();
   await WeatherCredentials.preloadRuntimeSecrets();
   if (kDebugMode) {
     debugPrint(
@@ -22,6 +24,9 @@ Future<void> main() async {
     );
     debugPrint(
       '[FitGenie] WEATHER isConfigured=${WeatherCredentials.isConfigured}',
+    );
+    debugPrint(
+      '[FitGenie] DASHSCOPE_API_KEY 有效长度: ${DashScopeCredentials.effectiveApiKey.length}',
     );
   }
   await ensureSupabaseInitialized();

@@ -65,7 +65,7 @@ val prepareRecognitionRuntimeAsset =
                 src.copyTo(dest, overwrite = true)
             } else {
                 dest.writeText(
-                    "{\"RECOGNITION_API_KEY\":\"\",\"WEATHER_ENDPOINT\":\"\",\"WEATHER_API_KEY\":\"\"}\n",
+                    "{\"RECOGNITION_ENDPOINT\":\"\",\"RECOGNITION_API_KEY\":\"\",\"WEATHER_ENDPOINT\":\"\",\"WEATHER_API_KEY\":\"\",\"DASHSCOPE_API_KEY\":\"\"}\n",
                 )
             }
             logger.lifecycle(
@@ -87,7 +87,15 @@ tasks.withType<FlutterTask>().configureEach {
     }
     try {
         val raw = JsonSlurper().parse(secrets) as? Map<*, *>
-        val keys = listOf("RECOGNITION_API_KEY", "WEATHER_ENDPOINT", "WEATHER_API_KEY")
+        val keys = listOf(
+            "RECOGNITION_ENDPOINT",
+            "RECOGNITION_API_KEY",
+            "WEATHER_ENDPOINT",
+            "WEATHER_API_KEY",
+            "DASHSCOPE_API_KEY",
+            "DASHSCOPE_ENDPOINT",
+            "QWEN_IMAGE_MODEL",
+        )
         val segments = mutableListOf<String>()
         for (key in keys) {
             val value = raw?.get(key)?.toString()?.trim()

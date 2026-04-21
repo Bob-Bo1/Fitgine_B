@@ -17,6 +17,7 @@ class Garment {
     this.material,
     this.memberLabel,
     this.imagePath,
+    this.imagePathMaster,
     this.createdAt,
   });
 
@@ -36,7 +37,14 @@ class Garment {
   final String? memberLabel;
   /// 原图：bucket `garment-images` 内 Storage 路径（私有桶；通过签名 URL 加载）。
   final String? imagePath;
+
+  /// 主图（抠图/展示优化）；为空时列表与详情大图使用 [imagePath]。
+  final String? imagePathMaster;
+
   final DateTime? createdAt;
+
+  /// 列表/详情顶部大图：主图优先，否则原图。
+  String? get displayImagePath => imagePathMaster ?? imagePath;
 
   /// 是否可作为默认穿搭候选（待清洗/送洗中排除）。
   bool get isWearable => washStatus == kWearableWashStatus;
@@ -58,6 +66,7 @@ class Garment {
       material: json['material'] as String?,
       memberLabel: json['member_label'] as String?,
       imagePath: json['image_path'] as String?,
+      imagePathMaster: json['image_path_master'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String)
           : null,
@@ -89,6 +98,7 @@ class Garment {
       if (material != null) 'material': material,
       if (memberLabel != null) 'member_label': memberLabel,
       if (imagePath != null) 'image_path': imagePath,
+      if (imagePathMaster != null) 'image_path_master': imagePathMaster,
     };
   }
 }

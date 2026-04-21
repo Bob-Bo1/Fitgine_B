@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 /// AI / 后端返回的衣物字段（用于填充添加衣物表单）。
 class GarmentRecognitionResult {
   const GarmentRecognitionResult({
@@ -11,6 +14,8 @@ class GarmentRecognitionResult {
     this.color,
     this.material,
     this.confidence,
+    this.masterImageBytes,
+    this.masterMimeType,
   });
 
   /// 与现有保存逻辑一致，如：`衣服 - 休闲T恤`
@@ -25,8 +30,15 @@ class GarmentRecognitionResult {
   final String? material;
   final double? confidence;
 
+  /// Coze 阶段 A 生成的主图（抠图/展示优化）；无则仅上传原图。
+  final Uint8List? masterImageBytes;
+
+  /// 主图 MIME，如 `image/png`；默认 `image/png`。
+  final String? masterMimeType;
+
   factory GarmentRecognitionResult.fromJson(Map<String, dynamic> json) {
     final Map<String, dynamic> m = _unwrap(json);
+    _mergeRootKeys(json, m);
     final String category =
         (m['category'] ?? m['大类'] ?? '').toString().trim();
     final String name = (m['name'] ?? m['名称'] ?? m['title'] ?? '')
@@ -48,6 +60,21 @@ class GarmentRecognitionResult {
 
     final double? warmth = _parseDouble(m['warmth'] ?? m['温暖度']);
 
+    final String? masterB64 = _optString(
+      m['master_image_base64'] ?? m['主图_base64'],
+    );
+    Uint8List? masterBytes;
+    if (masterB64 != null && masterB64.isNotEmpty) {
+      try {
+        masterBytes = base64Decode(masterB64);
+      } catch (_) {
+        masterBytes = null;
+      }
+    }
+    final String? masterMt =
+        _optString(m['master_mime_type'] ?? m['主图_mime_type']) ??
+            (masterBytes != null ? 'image/png' : null);
+
     return GarmentRecognitionResult(
       typeLine: typeLine,
       seasons: seasons,
@@ -59,6 +86,8 @@ class GarmentRecognitionResult {
       color: _optString(m['color'] ?? m['颜色'] ?? m['colour']),
       material: _optString(m['material'] ?? m['材质'] ?? m['面料']),
       confidence: _parseDouble(m['confidence'] ?? m['准确率']),
+      masterImageBytes: masterBytes,
+      masterMimeType: masterMt,
     );
   }
 
@@ -71,6 +100,24 @@ class GarmentRecognitionResult {
       return Map<String, dynamic>.from(data);
     }
     return json;
+  }
+
+  /// 主图字段有时在响应最外层，与 `data` 并列。
+  static void _mergeRootKeys(
+    Map<String, dynamic> json,
+    Map<String, dynamic> m,
+  ) {
+    const List<String> keys = <String>[
+      'master_image_base64',
+      'master_mime_type',
+      '主图_base64',
+      '主图_mime_type',
+    ];
+    for (final String k in keys) {
+      if (json[k] != null && !m.containsKey(k)) {
+        m[k] = json[k];
+      }
+    }
   }
 
   static List<String> _stringList(dynamic v) {

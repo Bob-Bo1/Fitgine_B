@@ -45,7 +45,7 @@ class GarmentRecognitionService {
     final String body = jsonEncode(payload);
     final http.Response res = await http
         .post(uri, headers: headers, body: body)
-        .timeout(const Duration(seconds: 90));
+        .timeout(const Duration(seconds: 120));
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception('识别接口 HTTP ${res.statusCode}: ${res.body}');
     }
