@@ -1,0 +1,50 @@
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+
+import '../family/family_manage_cache.dart';
+import '../wardrobe/wardrobe_list_cache.dart';
+import '../../data/repositories/garment_repository.dart';
+import 'fitgenie_disk_cache.dart';
+
+/// 用户手动触发的「清除 Supabase 数据与网络图片的本地落盘/内存缓存」。
+class UserManagedCache {
+  UserManagedCache._();
+
+  static Future<void> clearAll() async {
+    WardrobeListCache.clearMemory();
+    FamilyManageCache.clearMemory();
+    await FitgenieDiskCache.clearSupabaseCacheDirectory();
+    await FitgenieImageCache.clearAll();
+    GarmentRepository.clearSignedUrlMemoryCache();
+  }
+}
+
+/// 与 [UserManagedCache] 共用同一名称池；必须 [ImageCacheManager] 才能配合
+/// [CachedNetworkImage] 的 [memCacheWidth]/[maxWidthDiskCache] 解码缩略图。
+class FitgenieImageCache extends CacheManager with ImageCacheManager {
+  FitgenieImageCache._()
+      : super(
+          Config(
+            'fitgeniePersistentImageCache',
+            stalePeriod: const Duration(days: 365 * 30),
+            maxNrOfCacheObjects: 200000,
+            fileService: HttpFileService(),
+          ),
+        );
+
+  static final FitgenieImageCache _instance = FitgenieImageCache._();
+
+  static FitgenieImageCache get manager => _instance;
+
+  static Future<void> clearAll() async {
+    try {
+      await manager.emptyCache();
+    } catch (_) {
+      // ignore
+    }
+    try {
+      await DefaultCacheManager().emptyCache();
+    } catch (_) {
+      // ignore
+    }
+  }
+}

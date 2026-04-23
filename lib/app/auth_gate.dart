@@ -5,6 +5,7 @@ import '../core/supabase/supabase_credentials.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/auth_pages.dart';
 import '../features/wardrobe/wardrobe_pages.dart';
+import 'post_login_flow.dart';
 
 /// Root content when Supabase is configured: one widget tree under a single [MaterialApp],
 /// so login → home does not swap entire [MaterialApp] (which often causes a black screen).
@@ -37,7 +38,7 @@ class FitGenieAuthGate extends StatelessWidget {
         if (session == null) {
           return const LoginPage();
         }
-        return const WardrobeHomePage();
+        return const PostLoginFlow();
       },
     );
   }

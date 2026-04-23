@@ -150,6 +150,7 @@ class FitGeniePageScaffold extends StatelessWidget {
     this.title,
     this.showBack = false,
     this.onBack,
+    this.leading,
     this.rightText,
     this.onRightTap,
     this.rightAction,
@@ -161,6 +162,8 @@ class FitGeniePageScaffold extends StatelessWidget {
   final String? title;
   final bool showBack;
   final VoidCallback? onBack;
+  /// 无返回键时显示在标题栏左侧（如当前用户昵称）；有返回键时忽略。
+  final Widget? leading;
   final String? rightText;
   final VoidCallback? onRightTap;
   /// When set, replaces [rightText] / [onRightTap] (e.g. icon buttons).
@@ -182,6 +185,7 @@ class FitGeniePageScaffold extends StatelessWidget {
                 title: titleStr,
                 showBack: showBack,
                 onBack: onBack,
+                leading: leading,
                 rightText: rightText,
                 onRightTap: onRightTap,
                 rightAction: rightAction,
@@ -225,6 +229,7 @@ class _PageNavBar extends StatelessWidget {
     required this.title,
     required this.showBack,
     this.onBack,
+    this.leading,
     this.rightText,
     this.onRightTap,
     this.rightAction,
@@ -233,6 +238,7 @@ class _PageNavBar extends StatelessWidget {
   final String title;
   final bool showBack;
   final VoidCallback? onBack;
+  final Widget? leading;
   final String? rightText;
   final VoidCallback? onRightTap;
   final Widget? rightAction;
@@ -260,7 +266,24 @@ class _PageNavBar extends StatelessWidget {
                     ),
                     color: AppTheme.gray10,
                   )
-                : const SizedBox(width: 48),
+                : (leading != null
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 4, right: 4),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 120),
+                          child: DefaultTextStyle.merge(
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.gray10,
+                            ),
+                            child: leading!,
+                          ),
+                        ),
+                      )
+                    : const SizedBox(width: 48)),
           ),
           Text(
             title,

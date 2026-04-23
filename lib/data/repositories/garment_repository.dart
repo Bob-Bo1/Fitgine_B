@@ -6,8 +6,24 @@ import '../../core/supabase/supabase_credentials.dart';
 import '../../core/wardrobe/garment_constants.dart';
 import '../models/garment.dart';
 
-/// Private bucket; 原图 `{user_id}/{garment_id}_original.{ext}`，主图 `{user_id}/{garment_id}_master.{ext}`。
+/// Private bucket; 原图 `{owner_user_id}/{garment_id}_original.{ext}`，同家庭成员可经 RLS/Storage 策略访问他人在其文件夹下的对象。
 const String kGarmentImageBucket = 'garment-images';
+
+/// 列表页仅需展示与排序字段，减小 PostgREST 响应体。
+const String kGarmentListSelectColumns =
+    'id, user_id, name, category, image_path, image_path_master, created_at';
+
+class _CachedSignedUrl {
+  _CachedSignedUrl(this.url, this.validUntil);
+  final String url;
+  final DateTime validUntil;
+}
+
+/// 同一路径的签名 URL 短缓存 + 进行中去重，减轻衣帽库等大量缩略图时的 Supabase 压力。
+final Map<String, _CachedSignedUrl> _garmentSignedUrlMemoryCache =
+    <String, _CachedSignedUrl>{};
+final Map<String, Future<String>> _garmentSignedUrlInFlight =
+    <String, Future<String>>{};
 
 class GarmentRepository {
   GarmentRepository({SupabaseClient? client})
@@ -19,14 +35,14 @@ class GarmentRepository {
   final SupabaseClient? _client;
 
   /// Returns count per category key（衣服 / 裤子 / 外套 / 鞋 / 包）.
+  /// 行级可见性由 RLS 决定：本人及同家庭衣物。
   Future<Map<String, int>> categoryCounts() async {
     final SupabaseClient? c = _client;
     final String? uid = c?.auth.currentUser?.id;
     if (c == null || uid == null) {
       return <String, int>{};
     }
-    final List<dynamic> rows =
-        await c.from('garments').select('category').eq('user_id', uid);
+    final List<dynamic> rows = await c.from('garments').select('category');
     final Map<String, int> out = <String, int>{};
     for (final dynamic row in rows) {
       if (row is! Map<String, dynamic>) {
@@ -47,12 +63,8 @@ class GarmentRepository {
     if (c == null || uid == null) {
       return null;
     }
-    final Map<String, dynamic>? row = await c
-        .from('garments')
-        .select()
-        .eq('id', garmentId)
-        .eq('user_id', uid)
-        .maybeSingle();
+    final Map<String, dynamic>? row =
+        await c.from('garments').select().eq('id', garmentId).maybeSingle();
     if (row == null) {
       return null;
     }
@@ -107,6 +119,54 @@ class GarmentRepository {
     return Garment.fromJson(row);
   }
 
+  /// 更新已存在衣物（不含 `user_id` 变更）；由 RLS 校验是否可改。
+  Future<Garment> updateGarment({
+    required String id,
+    required String name,
+    required String category,
+    String? typeDetail,
+    String? sizeLabel,
+    double? warmth,
+    List<String> seasons = const <String>[],
+    List<String> styles = const <String>[],
+    String? frequency,
+    String? washStatus,
+    String? color,
+    String? material,
+    String? memberLabel,
+  }) async {
+    final SupabaseClient? c = _client;
+    if (c == null) {
+      throw StateError('Supabase not configured');
+    }
+    if (c.auth.currentUser == null) {
+      throw StateError('Not signed in');
+    }
+    final Map<String, dynamic> patch = <String, dynamic>{
+      'name': name,
+      'category': category,
+      'type_detail': typeDetail,
+      'size_label': sizeLabel,
+      'warmth': warmth,
+      'seasons': seasons,
+      'styles': styles,
+      'frequency': frequency,
+      'wash_status': washStatus,
+      'color': color,
+      'material': material,
+      'member_label': memberLabel,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    patch.removeWhere((String _, dynamic v) => v == null);
+    final Map<String, dynamic> row = await c
+        .from('garments')
+        .update(patch)
+        .eq('id', id)
+        .select()
+        .single();
+    return Garment.fromJson(row);
+  }
+
   Future<void> setGarmentImagePaths(
     String garmentId, {
     required String originalPath,
@@ -124,7 +184,7 @@ class GarmentRepository {
     if (masterPath != null && masterPath.trim().isNotEmpty) {
       patch['image_path_master'] = masterPath.trim();
     }
-    await c.from('garments').update(patch).eq('id', garmentId).eq('user_id', uid);
+    await c.from('garments').update(patch).eq('id', garmentId);
   }
 
   /// Uploads bytes to [storagePath] and returns the same path for storing on [Garment.imagePath].
@@ -147,6 +207,12 @@ class GarmentRepository {
         );
   }
 
+  /// 供「仅手动清除」时配合磁盘图片缓存使用。
+  static void clearSignedUrlMemoryCache() {
+    _garmentSignedUrlMemoryCache.clear();
+    _garmentSignedUrlInFlight.clear();
+  }
+
   Future<String> createSignedImageUrl(
     String storagePath, {
     int expiresInSeconds = 3600,
@@ -155,10 +221,37 @@ class GarmentRepository {
     if (c == null) {
       throw StateError('Supabase not configured');
     }
-    final String url = await c.storage
-        .from(kGarmentImageBucket)
-        .createSignedUrl(storagePath, expiresInSeconds);
-    return url;
+    final String key = storagePath.trim();
+    if (key.isEmpty) {
+      throw StateError('Empty storage path');
+    }
+    final DateTime now = DateTime.now();
+    final _CachedSignedUrl? hit = _garmentSignedUrlMemoryCache[key];
+    if (hit != null && hit.validUntil.isAfter(now)) {
+      return hit.url;
+    }
+    final Future<String>? waiting = _garmentSignedUrlInFlight[key];
+    if (waiting != null) {
+      return waiting;
+    }
+    final Future<String> created = () async {
+      final String url = await c.storage
+          .from(kGarmentImageBucket)
+          .createSignedUrl(key, expiresInSeconds);
+      final int margin = expiresInSeconds > 600 ? 300 : 60;
+      final int ttl = (expiresInSeconds - margin).clamp(60, expiresInSeconds);
+      _garmentSignedUrlMemoryCache[key] = _CachedSignedUrl(
+        url,
+        now.add(Duration(seconds: ttl)),
+      );
+      return url;
+    }();
+    _garmentSignedUrlInFlight[key] = created;
+    try {
+      return await created;
+    } finally {
+      _garmentSignedUrlInFlight.remove(key);
+    }
   }
 
   Future<void> deleteGarment(String garmentId) async {
@@ -171,7 +264,6 @@ class GarmentRepository {
         .from('garments')
         .select('image_path,image_path_master')
         .eq('id', garmentId)
-        .eq('user_id', uid)
         .maybeSingle();
     final String? imagePath = row?['image_path'] as String?;
     final String? imagePathMaster = row?['image_path_master'] as String?;
@@ -185,22 +277,26 @@ class GarmentRepository {
     if (toRemove.isNotEmpty) {
       await c.storage.from(kGarmentImageBucket).remove(toRemove);
     }
-    await c.from('garments').delete().eq('id', garmentId).eq('user_id', uid);
+    await c.from('garments').delete().eq('id', garmentId);
   }
 
   /// [category] 与 `garments.category` 完全一致，传 null 表示全部。
-  /// [onlyWearable] 为 true 时仅返回清洗状态为 [kWearableWashStatus] 的衣物。
+  /// [onlyWearable] 为 true 时仅返回清洗状态为 [kWearableWashStatus] 的衣物（需行内含 `wash_status`）。
+  /// 行级结果含本人与同家庭成员导入的衣物（由 Supabase RLS 控制）。
+  /// [listViewOnly] 为 true 时只请求列表所需列，略减负载；为 false 时全列。
   Future<List<Garment>> listForCurrentUser({
     int limit = 50,
     String? category,
     bool onlyWearable = false,
+    bool listViewOnly = true,
   }) async {
     final SupabaseClient? c = _client;
     final String? uid = c?.auth.currentUser?.id;
     if (c == null || uid == null) {
       return <Garment>[];
     }
-    dynamic query = c.from('garments').select().eq('user_id', uid);
+    final String select = listViewOnly ? kGarmentListSelectColumns : '*';
+    dynamic query = c.from('garments').select(select);
     if (category != null && category.isNotEmpty) {
       query = query.eq('category', category);
     }
@@ -214,5 +310,20 @@ class GarmentRepository {
         .whereType<Map<String, dynamic>>()
         .map(Garment.fromJson)
         .toList();
+  }
+
+  /// 当前用户在 [garments] 上可见行数（与 RLS 一致，仅计数不拉全表）。
+  Future<int> countForCurrentUser() async {
+    final SupabaseClient? c = _client;
+    if (c == null) {
+      return 0;
+    }
+    if (c.auth.currentUser?.id == null) {
+      return 0;
+    }
+    final int n = await c
+        .from('garments')
+        .count(CountOption.exact);
+    return n;
   }
 }

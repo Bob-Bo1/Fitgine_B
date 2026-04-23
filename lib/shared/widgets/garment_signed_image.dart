@@ -1,20 +1,26 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/cache/user_managed_cache.dart';
 import '../../core/supabase/supabase_credentials.dart';
 import '../../data/repositories/garment_repository.dart';
 
-/// Loads a private Storage object via a time-limited signed URL.
+/// Loads a private Storage object via a time-limited signed URL, with
+/// [createSignedImageUrl] memory cache + [CachedNetworkImage] disk cache.
 class GarmentSignedImage extends StatefulWidget {
   const GarmentSignedImage({
     super.key,
     required this.imagePath,
     this.fit = BoxFit.cover,
     this.borderRadius,
+    /// 列表缩略等场景建议 300–500，减少解码像素与内存占用。
+    this.memCacheWidth,
   });
 
   final String? imagePath;
   final BoxFit fit;
   final BorderRadius? borderRadius;
+  final int? memCacheWidth;
 
   @override
   State<GarmentSignedImage> createState() => _GarmentSignedImageState();
@@ -92,18 +98,31 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
         ),
       );
     }
-    final Widget image = Image.network(
-      _url!,
+    final int? w = widget.memCacheWidth;
+    final CachedNetworkImage image = CachedNetworkImage(
+      imageUrl: _url!,
       fit: widget.fit,
-      gaplessPlayback: true,
-      // ignore: unnecessary_underscores
-      errorBuilder: (BuildContext _, Object __, StackTrace? ___) => Center(
-        child: Icon(
-          Icons.broken_image_outlined,
-          color: Colors.grey.shade400,
-          size: 40,
-        ),
-      ),
+      memCacheWidth: w,
+      maxWidthDiskCache: w,
+      cacheManager: FitgenieImageCache.manager,
+      placeholder: (BuildContext context, String s) {
+        return const Center(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        );
+      },
+      errorWidget: (BuildContext c, String s, Object e) {
+        return Center(
+          child: Icon(
+            Icons.broken_image_outlined,
+            color: Colors.grey.shade400,
+            size: 40,
+          ),
+        );
+      },
     );
     if (widget.borderRadius != null) {
       return ClipRRect(

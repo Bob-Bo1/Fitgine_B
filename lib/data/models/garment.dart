@@ -83,6 +83,29 @@ class Garment {
     return const <String>[];
   }
 
+  /// 与 [fromJson] 对仗，供本机持久化缓存用。
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'user_id': userId,
+      'name': name,
+      'category': category,
+      if (typeDetail != null) 'type_detail': typeDetail,
+      if (sizeLabel != null) 'size_label': sizeLabel,
+      if (warmth != null) 'warmth': warmth,
+      'seasons': seasons,
+      'styles': styles,
+      if (frequency != null) 'frequency': frequency,
+      if (washStatus != null) 'wash_status': washStatus,
+      if (color != null) 'color': color,
+      if (material != null) 'material': material,
+      if (memberLabel != null) 'member_label': memberLabel,
+      if (imagePath != null) 'image_path': imagePath,
+      if (imagePathMaster != null) 'image_path_master': imagePathMaster,
+      if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
+    };
+  }
+
   Map<String, dynamic> toInsertJson() {
     return <String, dynamic>{
       'name': name,

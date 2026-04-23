@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../app/auth_gate.dart';
 import '../../core/supabase/supabase_credentials.dart';
 import '../../features/auth/auth_pages.dart';
+import '../../features/family/family_onboarding_page.dart';
 import '../../features/family/family_pages.dart';
+import '../../features/family/member_profile_setup_page.dart';
 import '../../features/outfit/outfit_pages.dart';
 import '../../features/wardrobe/wardrobe_pages.dart';
 
@@ -17,7 +19,11 @@ class AppRoutes {
   static const String wardrobeLibrary = '/wardrobe-library';
   static const String clothesDetail = '/clothes-detail';
   static const String familyDetail = '/family-detail';
+  /// 家庭成员只读预览，右上角「编辑」进入 [FamilyDetailPage]。
+  static const String familyMemberPreview = '/family-member-preview';
   static const String memberStat = '/member-stat';
+  static const String familyOnboarding = '/family-onboarding';
+  static const String memberProfileSetup = '/member-profile-setup';
   static const String tryOn = '/try-on';
 
   /// 注册到 [MaterialApp.routes]，与 [onGenerateRoute] 一致。
@@ -27,12 +33,24 @@ class AppRoutes {
       <String, WidgetBuilder>{
         login: (_) => const LoginPage(),
         register: (_) => const RegisterPage(),
-        addClothes: (_) => const AddClothesPage(),
         matchingCreate: (_) => const MatchingCreatePage(),
         familyManage: (_) => const FamilyManagePage(),
         clothesDetail: (_) => const ClothesDetailPage(),
-        familyDetail: (_) => const FamilyDetailPage(),
         memberStat: (_) => const MemberStatPage(),
+        familyOnboarding: (BuildContext ctx) => FamilyOnboardingPage(
+              onCompleted: () {
+                if (Navigator.of(ctx).canPop()) {
+                  Navigator.of(ctx).pop();
+                }
+              },
+            ),
+        memberProfileSetup: (BuildContext ctx) => MemberProfileSetupPage(
+              onCompleted: () {
+                if (Navigator.of(ctx).canPop()) {
+                  Navigator.of(ctx).pop();
+                }
+              },
+            ),
       };
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
@@ -54,11 +72,14 @@ class AppRoutes {
           settings: settings,
           builder: (_) => const RegisterPage(),
         );
-      case addClothes:
+      case addClothes: {
+        final Object? a = settings.arguments;
+        final String? editId = a is String && a.isNotEmpty ? a : null;
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (_) => const AddClothesPage(),
+          builder: (_) => AddClothesPage(editingGarmentId: editId),
         );
+      }
       case matchingCreate:
         return MaterialPageRoute<void>(
           settings: settings,
@@ -82,11 +103,24 @@ class AppRoutes {
           settings: settings,
           builder: (_) => const ClothesDetailPage(),
         );
-      case familyDetail:
+      case familyMemberPreview: {
+        final Object? a = settings.arguments;
+        final FamilyMemberRouteArgs args = a is FamilyMemberRouteArgs
+            ? a
+            : const FamilyMemberRouteArgs(displayName: '成员');
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (_) => const FamilyDetailPage(),
+          builder: (_) => FamilyMemberPreviewPage(args: args),
         );
+      }
+      case familyDetail: {
+        final Object? a = settings.arguments;
+        final FamilyMemberRouteArgs? args = a is FamilyMemberRouteArgs ? a : null;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => FamilyDetailPage(args: args),
+        );
+      }
       case memberStat:
         return MaterialPageRoute<void>(
           settings: settings,
@@ -97,6 +131,28 @@ class AppRoutes {
           fullscreenDialog: true,
           settings: settings,
           builder: (_) => const TryOnPage(),
+        );
+      case familyOnboarding:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (BuildContext ctx) => FamilyOnboardingPage(
+            onCompleted: () {
+              if (Navigator.of(ctx).canPop()) {
+                Navigator.of(ctx).pop();
+              }
+            },
+          ),
+        );
+      case memberProfileSetup:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (BuildContext ctx) => MemberProfileSetupPage(
+            onCompleted: () {
+              if (Navigator.of(ctx).canPop()) {
+                Navigator.of(ctx).pop();
+              }
+            },
+          ),
         );
       default:
         return MaterialPageRoute<void>(
