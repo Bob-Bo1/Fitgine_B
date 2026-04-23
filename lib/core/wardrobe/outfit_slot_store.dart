@@ -12,12 +12,12 @@ class OutfitSlotStore {
     final SharedPreferences p = await SharedPreferences.getInstance();
     final List<String>? raw = p.getStringList(_kOutfitSlotsKey);
     if (raw == null || raw.isEmpty) {
-      return <String>{'衣服', '裤子', '鞋'};
+      return <String>{'衣服', '裤子', '鞋子'};
     }
     final Set<String> next = raw.toSet();
     next.removeWhere((String e) => !kGarmentCategories.contains(e));
     if (next.isEmpty) {
-      return <String>{'衣服', '裤子', '鞋'};
+      return <String>{'衣服', '裤子', '鞋子'};
     }
     return next;
   }

@@ -158,7 +158,7 @@ const List<WardrobeCategory> wardrobeCategories = <WardrobeCategory>[
     toastMessage: '外套分类已高亮，适合当前温差天气',
   ),
   WardrobeCategory(
-    name: '鞋',
+    name: '鞋子',
     count: '4件',
     icon: '👟',
     backgroundColor: Color(0xFFF0F4FF),
@@ -170,6 +170,13 @@ const List<WardrobeCategory> wardrobeCategories = <WardrobeCategory>[
     icon: '👜',
     backgroundColor: Color(0xFFFDECEE),
     toastMessage: '已打开包袋分类',
+  ),
+  WardrobeCategory(
+    name: '配饰',
+    count: '2件',
+    icon: '💍',
+    backgroundColor: Color(0xFFF5F0FF),
+    toastMessage: '已打开配饰分类',
   ),
 ];
 

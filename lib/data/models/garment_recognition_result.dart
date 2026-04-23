@@ -5,6 +5,10 @@ import 'dart:typed_data';
 class GarmentRecognitionResult {
   const GarmentRecognitionResult({
     required this.typeLine,
+    this.category,
+    this.name,
+    this.garmentTypeTags = const <String>[],
+    this.keyAttributes = const <String>[],
     this.seasons = const <String>[],
     this.styles = const <String>[],
     this.warmth,
@@ -18,8 +22,14 @@ class GarmentRecognitionResult {
     this.masterMimeType,
   });
 
-  /// 与现有保存逻辑一致，如：`衣服 - 休闲T恤`
+  /// 与现有保存逻辑一致，如：`衣服 - 休闲T恤`（若工作流已返回 [garmentTypeTags] 可逐步弱化）。
   final String typeLine;
+  /// 顶层分类（六类之一），可与 [typeLine] 并存。
+  final String? category;
+  /// 工作流返回的短标题；可写入衣帽库 [Garment.name]（见 App 中识别后的保存逻辑）。
+  final String? name;
+  final List<String> garmentTypeTags;
+  final List<String> keyAttributes;
   final List<String> seasons;
   final List<String> styles;
   final double? warmth;
@@ -39,17 +49,23 @@ class GarmentRecognitionResult {
   factory GarmentRecognitionResult.fromJson(Map<String, dynamic> json) {
     final Map<String, dynamic> m = _unwrap(json);
     _mergeRootKeys(json, m);
-    final String category =
+    final String categoryRaw =
         (m['category'] ?? m['大类'] ?? '').toString().trim();
     final String name = (m['name'] ?? m['名称'] ?? m['title'] ?? '')
         .toString()
         .trim();
+    final List<String> garmentTypeTags = _stringList(
+      m['garment_type_tags'] ?? m['garmentTypeTags'] ?? m['衣物类型'],
+    );
+    final List<String> keyAttributes = _stringList(
+      m['key_attributes'] ?? m['keyAttributes'] ?? m['关键属性'],
+    );
     String typeLine = (m['type_detail'] ?? m['typeDetail'] ?? '')
         .toString()
         .trim();
-    if (typeLine.isEmpty && category.isNotEmpty) {
+    if (typeLine.isEmpty && categoryRaw.isNotEmpty) {
       typeLine =
-          name.isNotEmpty ? '$category - $name' : category;
+          name.isNotEmpty ? '$categoryRaw - $name' : categoryRaw;
     }
     if (typeLine.isEmpty) {
       typeLine = '衣服 - 未命名';
@@ -77,6 +93,10 @@ class GarmentRecognitionResult {
 
     return GarmentRecognitionResult(
       typeLine: typeLine,
+      category: categoryRaw.isNotEmpty ? categoryRaw : null,
+      name: name.isNotEmpty ? name : null,
+      garmentTypeTags: garmentTypeTags,
+      keyAttributes: keyAttributes,
       seasons: seasons,
       styles: styles,
       warmth: warmth,

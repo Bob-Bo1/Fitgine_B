@@ -1,0 +1,4 @@
+{
+  "OUTFIT_RECOMMENDATION_ENDPOINT": "https://你的穿搭工作流.coze.site/run",
+  "OUTFIT_RECOMMENDATION_API_KEY": "粘贴 Coze Bearer Token"
+}

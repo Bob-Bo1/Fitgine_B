@@ -1,6 +1,4 @@
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
+import 'recognition_runtime_cache.dart';
 
 /// Coze 天气工作流 HTTP（与 [GarmentRecognitionService] 相同鉴权方式）。
 ///
@@ -19,24 +17,14 @@ class WeatherCredentials {
     }
     _preloadAttempted = true;
     try {
-      final String raw =
-          await rootBundle.loadString('assets/recognition_runtime.json');
-      final Object? decoded = jsonDecode(raw);
-      if (decoded is Map) {
-        final Object? k = decoded['WEATHER_API_KEY'];
-        if (k != null) {
-          final String s = k.toString().trim();
-          if (s.isNotEmpty) {
-            _runtimeApiKey = s;
-          }
-        }
-        final Object? e = decoded['WEATHER_ENDPOINT'];
-        if (e != null) {
-          final String s = e.toString().trim();
-          if (s.isNotEmpty) {
-            _runtimeEndpoint = s;
-          }
-        }
+      await RecognitionRuntimeCache.ensureLoaded();
+      final String? k = RecognitionRuntimeCache.stringValue('WEATHER_API_KEY');
+      if (k != null) {
+        _runtimeApiKey = k;
+      }
+      final String? e = RecognitionRuntimeCache.stringValue('WEATHER_ENDPOINT');
+      if (e != null) {
+        _runtimeEndpoint = e;
       }
     } catch (_) {}
   }

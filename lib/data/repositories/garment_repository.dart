@@ -11,7 +11,7 @@ const String kGarmentImageBucket = 'garment-images';
 
 /// 列表页仅需展示与排序字段，减小 PostgREST 响应体。
 const String kGarmentListSelectColumns =
-    'id, user_id, name, category, image_path, image_path_master, created_at';
+    'id, user_id, name, category, image_path, image_path_master, image_path_thumb, created_at';
 
 class _CachedSignedUrl {
   _CachedSignedUrl(this.url, this.validUntil);
@@ -76,6 +76,8 @@ class GarmentRepository {
     required String name,
     required String category,
     String? typeDetail,
+    List<String> garmentTypeTags = const <String>[],
+    List<String> keyAttributes = const <String>[],
     String? sizeLabel,
     double? warmth,
     List<String> seasons = const <String>[],
@@ -102,6 +104,8 @@ class GarmentRepository {
         name: name,
         category: category,
         typeDetail: typeDetail,
+        garmentTypeTags: garmentTypeTags,
+        keyAttributes: keyAttributes,
         sizeLabel: sizeLabel,
         warmth: warmth,
         seasons: seasons,
@@ -125,6 +129,8 @@ class GarmentRepository {
     required String name,
     required String category,
     String? typeDetail,
+    List<String> garmentTypeTags = const <String>[],
+    List<String> keyAttributes = const <String>[],
     String? sizeLabel,
     double? warmth,
     List<String> seasons = const <String>[],
@@ -146,6 +152,8 @@ class GarmentRepository {
       'name': name,
       'category': category,
       'type_detail': typeDetail,
+      'garment_type_tags': garmentTypeTags,
+      'key_attributes': keyAttributes,
       'size_label': sizeLabel,
       'warmth': warmth,
       'seasons': seasons,
@@ -171,6 +179,7 @@ class GarmentRepository {
     String garmentId, {
     required String originalPath,
     String? masterPath,
+    String? thumbPath,
   }) async {
     final SupabaseClient? c = _client;
     final String? uid = c?.auth.currentUser?.id;
@@ -183,6 +192,9 @@ class GarmentRepository {
     };
     if (masterPath != null && masterPath.trim().isNotEmpty) {
       patch['image_path_master'] = masterPath.trim();
+    }
+    if (thumbPath != null && thumbPath.trim().isNotEmpty) {
+      patch['image_path_thumb'] = thumbPath.trim();
     }
     await c.from('garments').update(patch).eq('id', garmentId);
   }
@@ -262,17 +274,21 @@ class GarmentRepository {
     }
     final Map<String, dynamic>? row = await c
         .from('garments')
-        .select('image_path,image_path_master')
+        .select('image_path,image_path_master,image_path_thumb')
         .eq('id', garmentId)
         .maybeSingle();
     final String? imagePath = row?['image_path'] as String?;
     final String? imagePathMaster = row?['image_path_master'] as String?;
+    final String? imagePathThumb = row?['image_path_thumb'] as String?;
     final List<String> toRemove = <String>[];
     if (imagePath != null && imagePath.isNotEmpty) {
       toRemove.add(imagePath);
     }
     if (imagePathMaster != null && imagePathMaster.isNotEmpty) {
       toRemove.add(imagePathMaster);
+    }
+    if (imagePathThumb != null && imagePathThumb.isNotEmpty) {
+      toRemove.add(imagePathThumb);
     }
     if (toRemove.isNotEmpty) {
       await c.storage.from(kGarmentImageBucket).remove(toRemove);
@@ -306,6 +322,38 @@ class GarmentRepository {
     final List<dynamic> rows = await query
         .order('created_at', ascending: false)
         .limit(limit);
+    return rows
+        .whereType<Map<String, dynamic>>()
+        .map(Garment.fromJson)
+        .toList();
+  }
+
+  /// 按 id 批量拉取（同家庭 RLS 下可见的衣物）；[ids] 去重、空表返回空列表。
+  Future<List<Garment>> listByIds(List<String> ids) async {
+    final List<String> unique = <String>[];
+    final Set<String> seen = <String>{};
+    for (final String id in ids) {
+      final String t = id.trim();
+      if (t.isEmpty || seen.contains(t)) {
+        continue;
+      }
+      seen.add(t);
+      unique.add(t);
+    }
+    if (unique.isEmpty) {
+      return <Garment>[];
+    }
+    final SupabaseClient? c = _client;
+    if (c == null) {
+      return <Garment>[];
+    }
+    if (c.auth.currentUser?.id == null) {
+      return <Garment>[];
+    }
+    final List<dynamic> rows = await c
+        .from('garments')
+        .select()
+        .inFilter('id', unique);
     return rows
         .whereType<Map<String, dynamic>>()
         .map(Garment.fromJson)

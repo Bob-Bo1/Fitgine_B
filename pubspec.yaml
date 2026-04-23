@@ -44,6 +44,7 @@ dependencies:
   flutter_cache_manager: ^3.4.1
   uuid: ^4.5.1
   shared_preferences: ^2.5.5
+  image: ^4.8.0
 
 dev_dependencies:
   flutter_test:
@@ -68,8 +69,9 @@ flutter:
   uses-material-design: true
 
   assets:
-    # Gradle 在编译前从 tool/recognition_secrets.json 覆盖；调试时主机 kernel 可能不带 dart-define，靠此回退。
+    # Gradle 在编译前从 tool/recognition_secrets.json 覆盖 recognition_runtime；若终包仍缺 OUTFIT_*，会读 [fitgenie_outfit_runtime.json] 合并。
     - assets/recognition_runtime.json
+    - assets/fitgenie_outfit_runtime.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

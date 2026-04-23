@@ -1,6 +1,4 @@
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
+import 'recognition_runtime_cache.dart';
 
 /// 衣物图像识别接口（可由 Coze 工作流发布 HTTP、Supabase Edge Function 等转发）。
 ///
@@ -68,17 +66,10 @@ class RecognitionCredentials {
     }
     _preloadAttempted = true;
     try {
-      final String raw =
-          await rootBundle.loadString('assets/recognition_runtime.json');
-      final Object? decoded = jsonDecode(raw);
-      if (decoded is Map) {
-        final Object? k = decoded['RECOGNITION_API_KEY'];
-        if (k != null) {
-          final String s = k.toString().trim();
-          if (s.isNotEmpty) {
-            _runtimeApiKey = s;
-          }
-        }
+      await RecognitionRuntimeCache.ensureLoaded();
+      final String? k = RecognitionRuntimeCache.stringValue('RECOGNITION_API_KEY');
+      if (k != null) {
+        _runtimeApiKey = k;
       }
     } catch (_) {
       // 资源缺失或格式错误时保持仅依赖 fromEnvironment

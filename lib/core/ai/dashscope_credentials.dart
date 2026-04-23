@@ -1,6 +1,4 @@
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
+import 'recognition_runtime_cache.dart';
 
 /// 阿里云 DashScope（万相图像等）API Key。
 ///
@@ -21,17 +19,10 @@ class DashScopeCredentials {
     }
     _preloadAttempted = true;
     try {
-      final String raw =
-          await rootBundle.loadString('assets/recognition_runtime.json');
-      final Object? decoded = jsonDecode(raw);
-      if (decoded is Map) {
-        final Object? k = decoded['DASHSCOPE_API_KEY'];
-        if (k != null) {
-          final String s = k.toString().trim();
-          if (s.isNotEmpty) {
-            _runtimeApiKey = s;
-          }
-        }
+      await RecognitionRuntimeCache.ensureLoaded();
+      final String? k = RecognitionRuntimeCache.stringValue('DASHSCOPE_API_KEY');
+      if (k != null) {
+        _runtimeApiKey = k;
       }
     } catch (_) {}
   }

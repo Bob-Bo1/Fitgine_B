@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'dashscope_credentials.dart';
+import '../wardrobe/garment_image_processing.dart';
 
 /// 北京地域多模态生成（图像编辑）；新加坡见阿里云文档 `dashscope-intl.aliyuncs.com`。
 const String kDashScopeMultimodalGenerationBeijing =
@@ -135,8 +136,16 @@ class QwenMasterImageService {
       throw Exception('下载主图失败 HTTP ${img.statusCode}');
     }
 
+    final Uint8List raw = img.bodyBytes;
+    final Uint8List? jpeg = tryCompressMasterToJpeg(raw);
+    if (jpeg != null) {
+      return QwenMasterImageResult(
+        bytes: jpeg,
+        mimeType: 'image/jpeg',
+      );
+    }
     return QwenMasterImageResult(
-      bytes: img.bodyBytes,
+      bytes: raw,
       mimeType: 'image/png',
     );
   }

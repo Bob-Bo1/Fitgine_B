@@ -1,12 +1,16 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../app/auth_gate.dart';
+import '../../data/models/garment.dart';
 import '../../core/supabase/supabase_credentials.dart';
 import '../../features/auth/auth_pages.dart';
 import '../../features/family/family_onboarding_page.dart';
 import '../../features/family/family_pages.dart';
 import '../../features/family/member_profile_setup_page.dart';
 import '../../features/outfit/outfit_pages.dart';
+import '../../features/wardrobe/garment_taxonomy_editor_page.dart';
 import '../../features/wardrobe/wardrobe_pages.dart';
 
 class AppRoutes {
@@ -25,6 +29,17 @@ class AppRoutes {
   static const String familyOnboarding = '/family-onboarding';
   static const String memberProfileSetup = '/member-profile-setup';
   static const String tryOn = '/try-on';
+  static const String garmentTaxonomy = '/garment-taxonomy';
+
+  /// 进入 [AddClothesPage] 编辑已有衣物：携带详情/列表**当前屏**的 [Garment] 快照，避免再请求 `getById` 与整图下载；可选 [previewImageBytes] 为已解码原图（一般可省略，用路径懒加载展示）。
+  static Object addClothesEditArgs({
+    required Garment editingGarment,
+    Uint8List? previewImageBytes,
+  }) =>
+      AddClothesRouteArgs(
+        editingGarment: editingGarment,
+        previewImageBytes: previewImageBytes,
+      );
 
   /// 注册到 [MaterialApp.routes]，与 [onGenerateRoute] 一致。
   /// 根路径 `/` 由 [MaterialApp.home] 的 [FitGenieAuthGate] 提供，勿重复写入 routes。
@@ -74,10 +89,23 @@ class AppRoutes {
         );
       case addClothes: {
         final Object? a = settings.arguments;
-        final String? editId = a is String && a.isNotEmpty ? a : null;
+        String? editId;
+        Garment? editingGarment;
+        Uint8List? previewBytes;
+        if (a is AddClothesRouteArgs) {
+          editingGarment = a.editingGarment;
+          previewBytes = a.previewImageBytes;
+          editId = editingGarment.id;
+        } else if (a is String && a.isNotEmpty) {
+          editId = a;
+        }
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (_) => AddClothesPage(editingGarmentId: editId),
+          builder: (_) => AddClothesPage(
+            editingGarmentId: editId,
+            editingGarment: editingGarment,
+            initialPreviewImageBytes: previewBytes,
+          ),
         );
       }
       case matchingCreate:
@@ -132,6 +160,11 @@ class AppRoutes {
           settings: settings,
           builder: (_) => const TryOnPage(),
         );
+      case garmentTaxonomy:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const GarmentTaxonomyEditorPage(),
+        );
       case familyOnboarding:
         return MaterialPageRoute<void>(
           settings: settings,
@@ -163,4 +196,27 @@ class AppRoutes {
         );
     }
   }
+}
+
+/// 与 [AppRoutes.addClothes] 搭配使用；编辑时优先用 [editingGarment] 快照（与 [AppRoutes.addClothesEditArgs] 一致）。
+class AddClothesRouteArgs {
+  const AddClothesRouteArgs({
+    required this.editingGarment,
+    this.previewImageBytes,
+  });
+
+  final Garment editingGarment;
+  final Uint8List? previewImageBytes;
+}
+
+/// 进入 [ClothesDetailPage]：从衣帽库点击时带上 [listSnapshot]（当前列表行数据），详情先展示再后台 `getById` 补全。
+class ClothesDetailRouteArgs {
+  const ClothesDetailRouteArgs({
+    required this.id,
+    this.listSnapshot,
+  });
+
+  final String id;
+  /// 来自列表接口的轻量行；与全量详情可能略有差异，随后台刷新覆盖。
+  final Garment? listSnapshot;
 }

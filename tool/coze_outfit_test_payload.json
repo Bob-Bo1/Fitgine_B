@@ -1,0 +1,62 @@
+{
+  "payload": {
+    "schema_version": 1,
+    "user_id": "test-user-curl",
+    "scene": "通勤职场",
+    "slot_categories": ["衣服", "裤子", "外套"],
+    "filters": ["优先当季", "避免重复"],
+    "wardrobe": [
+      {
+        "id": "garment-001",
+        "category": "衣服",
+        "name": "白色衬衫",
+        "color": "白色",
+        "material": "棉",
+        "warmth": 3,
+        "seasons": ["春夏"],
+        "styles": ["商务", "简约"],
+        "wash_status": "已清洗"
+      },
+      {
+        "id": "garment-002",
+        "category": "裤子",
+        "name": "深色西裤",
+        "color": "深灰",
+        "material": "涤纶",
+        "warmth": 2,
+        "seasons": ["春夏", "秋冬"],
+        "styles": ["商务"],
+        "wash_status": "已清洗"
+      },
+      {
+        "id": "garment-003",
+        "category": "外套",
+        "name": "蓝色西装外套",
+        "color": "蓝色",
+        "material": "羊毛",
+        "warmth": 5,
+        "seasons": ["秋冬"],
+        "styles": ["商务", "正式"],
+        "wash_status": "已清洗"
+      }
+    ],
+    "city": "上海",
+    "user_profile": {
+      "display_name": "张三",
+      "height_cm": 175,
+      "weight_kg": 70
+    },
+    "weather_detail": {
+      "current_temp_c": 20,
+      "condition_text": "多云",
+      "weather_summary_for_ai": "春季多云，气温适宜，微风",
+      "humidity_percent": 65,
+      "wind_text": "东南风3级"
+    },
+    "recommendation_inputs": {
+      "scene": "通勤职场",
+      "weather": "春季多云，气温20度，适宜出行",
+      "temperature": 20
+    }
+  }
+}

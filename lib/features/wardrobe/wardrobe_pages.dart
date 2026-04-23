@@ -18,9 +18,14 @@ import '../../core/ai/weather_credentials.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/supabase/supabase_credentials.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/wardrobe/default_garment_taxonomy.dart';
 import '../../core/wardrobe/garment_constants.dart';
+import '../../core/wardrobe/garment_image_processing.dart';
 import '../../core/wardrobe/wardrobe_list_cache.dart';
+import '../../data/repositories/family_repository.dart';
+import '../../data/repositories/garment_taxonomy_repository.dart';
 import '../../data/models/app_profile.dart';
+import '../../data/models/app_family_member.dart';
 import '../../data/models/garment.dart';
 import '../../data/models/weather_snapshot.dart';
 import '../../data/weather_city_options.dart';
@@ -89,7 +94,7 @@ class _WardrobeHomePageState extends State<WardrobeHomePage> {
   final WeatherCityStore _weatherCityStore = WeatherCityStore();
   final OutfitSlotStore _outfitSlotStore = OutfitSlotStore();
   final CozeWeatherService _cozeWeatherService = CozeWeatherService();
-  Set<String> _outfitSlots = <String>{'衣服', '裤子', '鞋'};
+  Set<String> _outfitSlots = <String>{'衣服', '裤子', '鞋子'};
   Map<String, int> _categoryCounts = <String, int>{};
   bool _categoryCountsLoading = true;
 
@@ -370,6 +375,8 @@ class _WardrobeHomePageState extends State<WardrobeHomePage> {
                   _buildWardrobeFamilyOutfitStatsEntry(),
                   const SizedBox(height: 12),
                   _buildWardrobeFamilyShareEntry(),
+                  if (SupabaseCredentials.isConfigured) const SizedBox(height: 12),
+                  if (SupabaseCredentials.isConfigured) _buildTaxonomyEntry(),
                 ],
               ),
             ),
@@ -911,6 +918,41 @@ class _WardrobeHomePageState extends State<WardrobeHomePage> {
     );
   }
 
+  Widget _buildTaxonomyEntry() {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        Navigator.of(context).pushNamed(AppRoutes.garmentTaxonomy);
+      },
+      child: SurfaceCard(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.tune_rounded, color: AppTheme.brand, size: 22),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    '编辑衣物类型 / 关键属性表',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    '按家庭保存，添加衣物时的候选项',
+                    style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppTheme.gray6),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildWardrobeFamilyShareEntry() {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -993,10 +1035,17 @@ class _WardrobeShareIcon extends StatelessWidget {
 }
 
 class AddClothesPage extends StatefulWidget {
-  const AddClothesPage({super.key, this.editingGarmentId});
+  const AddClothesPage({
+    super.key,
+    this.editingGarmentId,
+    this.editingGarment,
+    this.initialPreviewImageBytes,
+  });
 
-  /// 非空时从云端加载该件衣物并预填表单，保存时更新而非新增。
+  /// 非空时进入编辑；优先 [editingGarment] 快照，仅 id 时从云端拉取并预填。
   final String? editingGarmentId;
+  final Garment? editingGarment;
+  final Uint8List? initialPreviewImageBytes;
 
   @override
   State<AddClothesPage> createState() => _AddClothesPageState();
@@ -1023,45 +1072,19 @@ class _AddClothesPageState extends State<AddClothesPage> {
   /// 默认开启；关闭后选图不走万相/Coze，原图即主图，参数由用户填写。
   bool _aiRecognitionEnabled = true;
 
-  /// 为 true 时「衣物类型」展示为「请选择」（关闭 AI 选图后或初始未录入）。
-  bool _needsClothingTypeChoice = true;
   String? _selectedColor;
   String? _selectedMaterial;
-
-  static const List<String> _typePresets = <String>[
-    '衣服 - 衬衫',
-    '裤子 - 西裤',
-    '外套 - 风衣',
-    '鞋 - 运动鞋',
-    '包 - 托特包',
-  ];
-  int _typePresetIndex = 0;
-  /// 识别结果覆盖预设；用户再点「衣物类型」切换预设时会清空。
+  /// 多选：衣物类型、关键属性（与 [garment_type_tags] / [key_attributes] 对应）。
+  final Set<String> _garmentTypeTags = <String>{};
+  final Set<String> _keyAttributeTags = <String>{};
+  Map<String, dynamic> _taxonomyData =
+      Map<String, dynamic>.from(kDefaultGarmentTaxonomyJson);
+  /// 识别长句，仅作名称等兜底，不再作为「衣物类型」主展示。
   String? _aiTypeLine;
-  String get _clothingTypeLine {
-    if (_needsClothingTypeChoice) {
-      return '请选择';
-    }
-    if (_aiTypeLine != null && _aiTypeLine!.trim().isNotEmpty) {
-      return _aiTypeLine!.trim();
-    }
-    return _typePresets[_typePresetIndex];
-  }
-
-  /// 下拉可选：预设 + 当前识别结果（若有且与预设不重复）。
-  List<String> get _typePickerOptions {
-    final List<String> out = <String>[];
-    final String? ai = _aiTypeLine?.trim();
-    if (ai != null && ai.isNotEmpty) {
-      out.add(ai);
-    }
-    for (final String p in _typePresets) {
-      if (!out.contains(p)) {
-        out.add(p);
-      }
-    }
-    return out;
-  }
+  /// 识别返回的 `name`；当用户已改动衣物类型多选后不再作为条目标题，见 [_derivedGarmentName]。
+  String? _aiSuggestedTitle;
+  /// [\_mapRecognitionToForm] 完成瞬间的 `\_garmentTypeTags` 副本，用于与当前多选比较。
+  Set<String> _typeTagsAtRecognition = <String>{};
 
   Future<void> _showMemberPicker() async {
     await showModalBottomSheet<void>(
@@ -1141,25 +1164,6 @@ class _AddClothesPageState extends State<AddClothesPage> {
         );
       },
     );
-  }
-
-  void _applyTypeSelection(String line) {
-    final String trimmed = line.trim();
-    final int presetIndex = _typePresets.indexOf(trimmed);
-    final List<String> seg = trimmed.split(RegExp(r'\s*-\s*'));
-    final String categoryGuess =
-        seg.isNotEmpty ? normalizeGarmentCategory(seg.first) : (_garmentCategory ?? kGarmentCategories.first);
-    setState(() {
-      _needsClothingTypeChoice = false;
-      if (presetIndex >= 0) {
-        _aiTypeLine = null;
-        _typePresetIndex = presetIndex;
-      } else {
-        _aiTypeLine = trimmed;
-      }
-      _garmentCategory = categoryGuess;
-    });
-    showFitGenieToast(context, '已选择 $trimmed');
   }
 
   Future<void> _pickFromSheet({
@@ -1255,7 +1259,13 @@ class _AddClothesPageState extends State<AddClothesPage> {
       title: '选择衣物品类',
       options: kGarmentCategories,
       current: _garmentCategory ?? '',
-      onChanged: (String v) => setState(() => _garmentCategory = v),
+      onChanged: (String v) => setState(() {
+        _garmentCategory = v;
+        _garmentTypeTags.clear();
+        _keyAttributeTags.clear();
+        _aiSuggestedTitle = null;
+        _typeTagsAtRecognition = <String>{};
+      }),
     );
   }
 
@@ -1279,87 +1289,9 @@ class _AddClothesPageState extends State<AddClothesPage> {
     );
   }
 
-  Future<void> _showTypePicker() async {
-    final List<String> options = _typePickerOptions;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) {
-        final MediaQueryData mq = MediaQuery.of(ctx);
-        return Padding(
-          padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
-          child: Container(
-            height: mq.size.height * 0.55,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                    child: Row(
-                      children: <Widget>[
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            '选择衣物类型',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.gray10,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded, color: AppTheme.gray7),
-                          onPressed: () => Navigator.of(ctx).pop(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      itemCount: options.length,
-                      separatorBuilder: (BuildContext context, int index) =>
-                          const Divider(height: 1),
-                      itemBuilder: (BuildContext context, int index) {
-                        final String line = options[index];
-                        final bool selected = line == _clothingTypeLine;
-                        return ListTile(
-                          title: Text(
-                            line,
-                            style: TextStyle(
-                              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                              color: AppTheme.gray10,
-                            ),
-                          ),
-                          trailing: selected
-                              ? const Icon(Icons.check_rounded, color: AppTheme.brand)
-                              : null,
-                          onTap: () {
-                            _applyTypeSelection(line);
-                            Navigator.of(ctx).pop();
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   final GarmentRepository _garmentRepository = GarmentRepository();
+  final GarmentTaxonomyRepository _taxonomyRepository = GarmentTaxonomyRepository();
+  final FamilyRepository _familyRepository = FamilyRepository();
   final GarmentRecognitionService _recognitionService = GarmentRecognitionService();
   final QwenMasterImageService _qwenMasterImageService = QwenMasterImageService();
   final ImagePicker _imagePicker = ImagePicker();
@@ -1387,6 +1319,9 @@ class _AddClothesPageState extends State<AddClothesPage> {
 
   bool _isLoadingEdit = false;
 
+  /// 正在提交 Supabase（去除了全屏 [runWithBlockingLoading] 挡板，用底栏/导航局部反馈）。
+  bool _saveInProgress = false;
+
   bool get _isEditMode => _editSourceGarment != null;
 
   String get _storageUserIdForImages =>
@@ -1408,13 +1343,62 @@ class _AddClothesPageState extends State<AddClothesPage> {
   @override
   void initState() {
     super.initState();
-    _isLoadingEdit =
-        widget.editingGarmentId != null && SupabaseCredentials.isConfigured;
+    if (widget.editingGarment != null && SupabaseCredentials.isConfigured) {
+      _bootstrapEditFromSnapshot(
+        widget.editingGarment!,
+        widget.initialPreviewImageBytes,
+      );
+    } else {
+      _isLoadingEdit =
+          widget.editingGarmentId != null && SupabaseCredentials.isConfigured;
+    }
     _loadInitial();
   }
 
+  /// 使用详情/列表当前屏的 [Garment]，不阻塞首帧；原图无 bytes 时用路径由 [GarmentSignedImage] 懒加载。
+  void _bootstrapEditFromSnapshot(
+    Garment g,
+    Uint8List? previewBytes,
+  ) {
+    _editSourceGarment = g;
+    _applyGarmentToForm(g);
+    final String? path = g.displayImagePath;
+    if (path != null && path.isNotEmpty) {
+      _editDisplayImagePath = path;
+    }
+    if (previewBytes != null && previewBytes.isNotEmpty) {
+      _previewBytes = previewBytes;
+      _recognitionPhase = _RecognitionPhase.succeeded;
+    } else {
+      _recognitionPhase = _RecognitionPhase.manualNoEndpoint;
+    }
+    _isLoadingEdit = false;
+  }
+
   Future<void> _loadInitial() async {
-    await _loadMemberPickerOptions();
+    await Future.wait<void>(<Future<void>>[
+      _loadMemberPickerOptions(),
+      _loadTaxonomy(),
+    ]);
+    if (!mounted) {
+      return;
+    }
+    final bool fromSnapshot = widget.editingGarment != null &&
+        SupabaseCredentials.isConfigured;
+    if (fromSnapshot) {
+      final Garment g = widget.editingGarment!;
+      setState(() {
+        final String? mem = g.memberLabel?.trim();
+        if (mem != null && mem.isNotEmpty) {
+          if (!_memberPickerOptions.contains(mem)) {
+            _memberPickerOptions = <String>[..._memberPickerOptions, mem];
+          }
+          _selectedMember = mem;
+        }
+      });
+      return;
+    }
+
     final String? eid = widget.editingGarmentId;
     if (eid == null || eid.isEmpty || !SupabaseCredentials.isConfigured) {
       if (mounted) {
@@ -1474,10 +1458,53 @@ class _AddClothesPageState extends State<AddClothesPage> {
     }
   }
 
+  Future<void> _loadTaxonomy() async {
+    final HouseholdContext? ctx =
+        await _familyRepository.getMyHouseholdContext();
+    if (ctx == null) {
+      if (mounted) {
+        setState(() {
+          _taxonomyData = Map<String, dynamic>.from(kDefaultGarmentTaxonomyJson);
+        });
+      }
+      return;
+    }
+    try {
+      final Map<String, dynamic> data =
+          await _taxonomyRepository.ensureRowForHousehold(ctx.householdId);
+      if (mounted) {
+        setState(() => _taxonomyData = data);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _taxonomyData = Map<String, dynamic>.from(kDefaultGarmentTaxonomyJson);
+        });
+      }
+    }
+  }
+
   void _applyGarmentToForm(Garment g) {
+    _aiSuggestedTitle = null;
+    _typeTagsAtRecognition = <String>{};
     _recognitionGarmentId = g.id;
     _garmentCategory = normalizeGarmentCategory(g.category);
-    _needsClothingTypeChoice = false;
+    _garmentTypeTags
+      ..clear()
+      ..addAll(g.garmentTypeTags);
+    if (_garmentTypeTags.isEmpty &&
+        g.typeDetail != null &&
+        g.typeDetail!.contains('、')) {
+      _garmentTypeTags.addAll(
+        g.typeDetail!
+            .split('、')
+            .map((String s) => s.trim())
+            .where((String s) => s.isNotEmpty),
+      );
+    }
+    _keyAttributeTags
+      ..clear()
+      ..addAll(g.keyAttributes);
     if (g.typeDetail != null && g.typeDetail!.trim().isNotEmpty) {
       _aiTypeLine = g.typeDetail!.trim();
     } else {
@@ -1579,62 +1606,85 @@ class _AddClothesPageState extends State<AddClothesPage> {
       );
     }
     final String pageTitle = _isEditMode ? '编辑衣物' : '添加衣物';
-    return FitGeniePageScaffold(
-      title: pageTitle,
-      showBack: true,
-      rightText: '完成',
-      onRightTap: _saveClothes,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 128),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            _buildSteps(),
-            const SizedBox(height: 12),
-            _buildUploadPanel(),
-            const SizedBox(height: 12),
-            _buildPreviewGrid(),
-            const SizedBox(height: 12),
-            _buildRecognitionState(),
-            if ((_recognitionPhase == _RecognitionPhase.succeeded ||
-                    _recognitionPhase == _RecognitionPhase.manualNoAi) &&
-                _masterImageBytes != null) ...<Widget>[
+    return PopScope(
+      canPop: !_saveInProgress,
+      child: FitGeniePageScaffold(
+        title: pageTitle,
+        showBack: true,
+        rightText: _saveInProgress ? '保存中' : '完成',
+        onRightTap: _saveInProgress ? null : _saveClothes,
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 128),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              _buildSteps(),
               const SizedBox(height: 12),
-              _buildMasterImagePreview(),
+              _buildUploadPanel(),
+              const SizedBox(height: 12),
+              _buildPreviewGrid(),
+              const SizedBox(height: 12),
+              _buildRecognitionState(),
+              if ((_recognitionPhase == _RecognitionPhase.succeeded ||
+                      _recognitionPhase == _RecognitionPhase.manualNoAi) &&
+                  _masterImageBytes != null) ...<Widget>[
+                const SizedBox(height: 12),
+                _buildMasterImagePreview(),
+              ],
+              const SizedBox(height: 12),
+              _buildAccuracyRow(),
+              const SizedBox(height: 12),
+              _buildForm(),
             ],
-            const SizedBox(height: 12),
-            _buildAccuracyRow(),
-            const SizedBox(height: 12),
-            _buildForm(),
-          ],
+          ),
         ),
-      ),
-      bottomBar: BottomActionContainer(
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: TDButton(
-                text: '取消',
-                type: TDButtonType.fill,
-                theme: TDButtonTheme.light,
-                size: TDButtonSize.large,
-                onTap: () => Navigator.of(context).maybePop(),
+        bottomBar: BottomActionContainer(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (_saveInProgress) ...<Widget>[
+                const SizedBox(
+                  height: 2,
+                  child: LinearProgressIndicator(
+                    minHeight: 2,
+                    color: AppTheme.brand,
+                    backgroundColor: AppTheme.gray3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TDButton(
+                      text: '取消',
+                      type: TDButtonType.fill,
+                      theme: TDButtonTheme.light,
+                      size: TDButtonSize.large,
+                      disabled: _saveInProgress,
+                      onTap: _saveInProgress
+                          ? null
+                          : () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TDButton(
+                      text: '保存衣物',
+                      size: TDButtonSize.large,
+                      theme: TDButtonTheme.primary,
+                      disabled: _saveInProgress ||
+                          _sizeController.text.trim().isEmpty ||
+                          _garmentCategory == null ||
+                          _garmentTypeTags.isEmpty ||
+                          (SupabaseCredentials.isConfigured && !_hasImageForSave),
+                      onTap: _saveInProgress ? null : _saveClothes,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TDButton(
-                text: '保存衣物',
-                size: TDButtonSize.large,
-                theme: TDButtonTheme.primary,
-                disabled: _sizeController.text.trim().isEmpty ||
-                    _garmentCategory == null ||
-                    _needsClothingTypeChoice ||
-                    (SupabaseCredentials.isConfigured && !_hasImageForSave),
-                onTap: _saveClothes,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1683,12 +1733,25 @@ class _AddClothesPageState extends State<AddClothesPage> {
   }
 
   void _mapRecognitionToForm(GarmentRecognitionResult r) {
-    _needsClothingTypeChoice = false;
     _lastRecognitionConfidence = r.confidence;
     _aiTypeLine = r.typeLine;
-    final List<String> tparts = r.typeLine.split(RegExp(r'\s*-\s*'));
-    if (tparts.isNotEmpty) {
-      _garmentCategory = normalizeGarmentCategory(tparts.first);
+    if (r.category != null && r.category!.trim().isNotEmpty) {
+      _garmentCategory = normalizeGarmentCategory(r.category);
+    } else {
+      final List<String> tparts = r.typeLine.split(RegExp(r'\s*-\s*'));
+      if (tparts.isNotEmpty) {
+        _garmentCategory = normalizeGarmentCategory(tparts.first);
+      }
+    }
+    if (r.garmentTypeTags.isNotEmpty) {
+      _garmentTypeTags
+        ..clear()
+        ..addAll(r.garmentTypeTags);
+    }
+    if (r.keyAttributes.isNotEmpty) {
+      _keyAttributeTags
+        ..clear()
+        ..addAll(r.keyAttributes);
     }
     final String? rc = r.color?.trim();
     if (rc != null && rc.isNotEmpty) {
@@ -1745,6 +1808,9 @@ class _AddClothesPageState extends State<AddClothesPage> {
         ..clear()
         ..add(ws);
     }
+    _typeTagsAtRecognition = Set<String>.from(_garmentTypeTags);
+    final String? rawTitle = r.name?.trim();
+    _aiSuggestedTitle = (rawTitle != null && rawTitle.isNotEmpty) ? rawTitle : null;
   }
 
   Future<void> _applyPicked(XFile file) async {
@@ -1787,9 +1853,11 @@ class _AddClothesPageState extends State<AddClothesPage> {
         _recognitionError = null;
         _lastRecognitionConfidence = null;
         _aiTypeLine = null;
-        _typePresetIndex = 0;
+        _aiSuggestedTitle = null;
+        _typeTagsAtRecognition = <String>{};
         _garmentCategory = null;
-        _needsClothingTypeChoice = true;
+        _garmentTypeTags.clear();
+        _keyAttributeTags.clear();
         _selectedColor = null;
         _selectedMaterial = null;
         _selectedSeasons.clear();
@@ -1815,8 +1883,11 @@ class _AddClothesPageState extends State<AddClothesPage> {
       _masterMimeType = null;
       _recognitionGarmentId = newGid;
       _aiTypeLine = null;
+      _aiSuggestedTitle = null;
+      _typeTagsAtRecognition = <String>{};
       _garmentCategory = null;
-      _needsClothingTypeChoice = true;
+      _garmentTypeTags.clear();
+      _keyAttributeTags.clear();
       _recognitionError = null;
       _lastRecognitionConfidence = null;
       _recognitionPhase = RecognitionCredentials.isConfigured
@@ -2503,16 +2574,58 @@ class _AddClothesPageState extends State<AddClothesPage> {
           const _FieldLabel('衣物品类 *'),
           _FakeSelectTile(
             value: _garmentCategory ?? '请选择',
-            hint: '衣服/裤子/外套/鞋/包，用于衣橱分类与穿搭组合。',
+            hint: '六类：衣服/裤子/外套/鞋子/包/配饰。',
             onTap: _showCategoryPicker,
           ),
           const SizedBox(height: 20),
           const _FieldLabel('衣物类型 *'),
-          _FakeSelectTile(
-            value: _clothingTypeLine,
-            hint: '具体名称与描述；可与衣物品类独立填写。',
-            onTap: _showTypePicker,
-          ),
+          if (_garmentCategory == null)
+            const Text(
+              '请先选择衣物品类',
+              style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+            )
+          else
+            MultiSelectTagWrap(
+              labels: taxonomyTypesForCategory(_taxonomyData, _garmentCategory!),
+              selectedLabels: _garmentTypeTags,
+              onToggle: (String label) => setState(() {
+                if (_garmentTypeTags.contains(label)) {
+                  _garmentTypeTags.remove(label);
+                } else {
+                  _garmentTypeTags.add(label);
+                }
+              }),
+            ),
+          const SizedBox(height: 20),
+          const _FieldLabel('关键属性'),
+          if (_garmentCategory == null)
+            const Text(
+              '请先选择衣物品类',
+              style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+            )
+          else if (taxonomyKeyAttributesForCategory(
+                _taxonomyData,
+                _garmentCategory!,
+              ).isEmpty)
+            const Text(
+              '本类暂无候选项，可在「衣物分类表」中编辑。',
+              style: TextStyle(fontSize: 12, color: AppTheme.gray7),
+            )
+          else
+            MultiSelectTagWrap(
+              labels: taxonomyKeyAttributesForCategory(
+                _taxonomyData,
+                _garmentCategory!,
+              ),
+              selectedLabels: _keyAttributeTags,
+              onToggle: (String label) => setState(() {
+                if (_keyAttributeTags.contains(label)) {
+                  _keyAttributeTags.remove(label);
+                } else {
+                  _keyAttributeTags.add(label);
+                }
+              }),
+            ),
           const SizedBox(height: 20),
           const _FieldLabel('颜色'),
           _FakeSelectTile(
@@ -2618,13 +2731,57 @@ class _AddClothesPageState extends State<AddClothesPage> {
     );
   }
 
+  bool get _useAiTitleForName {
+    final String? t = _aiSuggestedTitle;
+    if (t == null || t.isEmpty) {
+      return false;
+    }
+    if (_garmentTypeTags.length != _typeTagsAtRecognition.length) {
+      return false;
+    }
+    return _garmentTypeTags.containsAll(_typeTagsAtRecognition) &&
+        _typeTagsAtRecognition.containsAll(_garmentTypeTags);
+  }
+
+  String _derivedGarmentName() {
+    if (_useAiTitleForName) {
+      return _aiSuggestedTitle!.trim();
+    }
+    if (_garmentTypeTags.isNotEmpty) {
+      return _garmentTypeTags.join('、');
+    }
+    final String line = (_aiTypeLine ?? '').trim();
+    if (line.isEmpty) {
+      return '未命名衣物';
+    }
+    final List<String> parts = line.split(RegExp(r'\s*-\s*'));
+    if (parts.length > 1) {
+      return parts.sublist(1).join('-').trim();
+    }
+    return parts.isNotEmpty ? parts.first.trim() : '未命名衣物';
+  }
+
+  String? _typeDetailForDb() {
+    if (_garmentTypeTags.isNotEmpty) {
+      return _garmentTypeTags.join('、');
+    }
+    final String? t = _aiTypeLine?.trim();
+    return t != null && t.isNotEmpty ? t : null;
+  }
+
+  List<String> _sortedTags(Set<String> s) {
+    final List<String> o = s.toList();
+    o.sort();
+    return o;
+  }
+
   Future<void> _saveClothes() async {
     if (_garmentCategory == null || _garmentCategory!.trim().isEmpty) {
       showFitGenieToast(context, '请先选择衣物品类');
       return;
     }
-    if (_needsClothingTypeChoice) {
-      showFitGenieToast(context, '请先选择衣物类型');
+    if (_garmentTypeTags.isEmpty) {
+      showFitGenieToast(context, '请至少选择一种衣物类型');
       return;
     }
     if (_sizeController.text.trim().isEmpty) {
@@ -2648,20 +2805,23 @@ class _AddClothesPageState extends State<AddClothesPage> {
       showFitGenieToast(context, '请先上传原图（拍照或相册）');
       return;
     }
-    final List<String> parts = _clothingTypeLine.split(RegExp(r'\s*-\s*'));
-    final String name = parts.length > 1
-        ? parts.sublist(1).join('-').trim()
-        : (parts.isNotEmpty ? parts.first.trim() : '未命名衣物');
-    if (_isEditMode && _editSourceGarment != null) {
-      final String id = _editSourceGarment!.id;
-      final String owner = _storageUserIdForImages;
-      try {
-        await runWithBlockingLoading(context, '正在保存...', () async {
+    if (_saveInProgress) {
+      return;
+    }
+    final String name = _derivedGarmentName();
+    setState(() => _saveInProgress = true);
+    try {
+      if (_isEditMode && _editSourceGarment != null) {
+        final String id = _editSourceGarment!.id;
+        final String owner = _storageUserIdForImages;
+        try {
           await _garmentRepository.updateGarment(
             id: id,
             name: name.isEmpty ? '未命名衣物' : name,
             category: _garmentCategory!,
-            typeDetail: _clothingTypeLine,
+            typeDetail: _typeDetailForDb(),
+            garmentTypeTags: _sortedTags(_garmentTypeTags),
+            keyAttributes: _sortedTags(_keyAttributeTags),
             sizeLabel: _sizeController.text.trim(),
             warmth: _warmth,
             seasons: _selectedSeasons.toList(),
@@ -2685,9 +2845,10 @@ class _AddClothesPageState extends State<AddClothesPage> {
               contentType: _contentTypeForXFile(_pickedImage!),
             );
             String? masterPath;
+            Uint8List? masterForThumb;
             final Uint8List? masterBytes = _masterImageBytes;
             if (masterBytes != null && masterBytes.isNotEmpty) {
-              final String masterCt = _masterMimeType ?? 'image/png';
+              final String masterCt = _masterMimeType ?? 'image/jpeg';
               final String masterExt = _extForMasterMime(masterCt);
               masterPath = '$owner/${id}_master.$masterExt';
               await _garmentRepository.uploadGarmentImageBytes(
@@ -2695,33 +2856,42 @@ class _AddClothesPageState extends State<AddClothesPage> {
                 bytes: masterBytes,
                 contentType: masterCt,
               );
+              masterForThumb = masterBytes;
             }
+            final String thumbPath = '$owner/${id}_thumb.jpg';
+            final Uint8List thumbBytes = buildListThumbnailJpeg(
+              masterForThumb ?? _previewBytes!,
+            );
+            await _garmentRepository.uploadGarmentImageBytes(
+              storagePath: thumbPath,
+              bytes: thumbBytes,
+              contentType: 'image/jpeg',
+            );
             await _garmentRepository.setGarmentImagePaths(
               id,
               originalPath: originalPath,
               masterPath: masterPath,
+              thumbPath: thumbPath,
             );
           }
-        });
-        if (!mounted) {
-          return;
+          if (!mounted) {
+            return;
+          }
+          showFitGenieToast(context, '已保存', success: true);
+          await Future<void>.delayed(const Duration(milliseconds: 360));
+          if (!mounted) {
+            return;
+          }
+          Navigator.of(context).pop(true);
+        } catch (e) {
+          if (mounted) {
+            showFitGenieToast(context, '保存失败：$e');
+          }
         }
-        showFitGenieToast(context, '已保存', success: true);
-        await Future<void>.delayed(const Duration(milliseconds: 360));
-        if (!mounted) {
-          return;
-        }
-        Navigator.of(context).pop(true);
-      } catch (e) {
-        if (mounted) {
-          showFitGenieToast(context, '保存失败：$e');
-        }
+        return;
       }
-      return;
-    }
-    Garment? saved;
-    try {
-      await runWithBlockingLoading(context, '正在上传图片并保存...', () async {
+      Garment? saved;
+      try {
         final String insertId =
             (_recognitionGarmentId != null && _recognitionGarmentId!.isNotEmpty)
                 ? _recognitionGarmentId!
@@ -2730,7 +2900,9 @@ class _AddClothesPageState extends State<AddClothesPage> {
           id: insertId,
           name: name.isEmpty ? '未命名衣物' : name,
           category: _garmentCategory!,
-          typeDetail: _clothingTypeLine,
+          typeDetail: _typeDetailForDb(),
+          garmentTypeTags: _sortedTags(_garmentTypeTags),
+          keyAttributes: _sortedTags(_keyAttributeTags),
           sizeLabel: _sizeController.text.trim(),
           warmth: _warmth,
           seasons: _selectedSeasons.toList(),
@@ -2752,9 +2924,10 @@ class _AddClothesPageState extends State<AddClothesPage> {
           contentType: _contentTypeForXFile(_pickedImage!),
         );
         String? masterPath;
+        Uint8List? masterForThumb;
         final Uint8List? masterBytes = _masterImageBytes;
         if (masterBytes != null && masterBytes.isNotEmpty) {
-          final String masterCt = _masterMimeType ?? 'image/png';
+          final String masterCt = _masterMimeType ?? 'image/jpeg';
           final String masterExt = _extForMasterMime(masterCt);
           masterPath = '$uid/${g.id}_master.$masterExt';
           await _garmentRepository.uploadGarmentImageBytes(
@@ -2762,15 +2935,32 @@ class _AddClothesPageState extends State<AddClothesPage> {
             bytes: masterBytes,
             contentType: masterCt,
           );
+          masterForThumb = masterBytes;
         }
+        final String thumbPath = '$uid/${g.id}_thumb.jpg';
+        final Uint8List thumbBytes = buildListThumbnailJpeg(
+          masterForThumb ?? _previewBytes!,
+        );
+        await _garmentRepository.uploadGarmentImageBytes(
+          storagePath: thumbPath,
+          bytes: thumbBytes,
+          contentType: 'image/jpeg',
+        );
         await _garmentRepository.setGarmentImagePaths(
           g.id,
           originalPath: originalPath,
           masterPath: masterPath,
+          thumbPath: thumbPath,
         );
         saved = g;
-      });
-      if (!mounted || saved == null) {
+      } catch (e, _) {
+        if (!mounted) {
+          return;
+        }
+        showFitGenieToast(context, '保存失败：$e');
+        return;
+      }
+      if (!mounted) {
         return;
       }
       showFitGenieToast(context, '已保存到 Supabase', success: true);
@@ -2780,18 +2970,17 @@ class _AddClothesPageState extends State<AddClothesPage> {
       }
       Navigator.of(context).pushReplacementNamed(
         AppRoutes.clothesDetail,
-        arguments: saved!.id,
+        arguments: saved.id,
       );
-    } catch (e, _) {
-      if (!mounted) {
-        return;
+    } finally {
+      if (mounted) {
+        setState(() => _saveInProgress = false);
       }
-      showFitGenieToast(context, '保存失败：$e');
     }
   }
 }
 
-/// 衣帽库：展示当前用户衣物；[initialCategory] 为 `wardrobeCategories` 名称（五类之一），null 表示全部。
+/// 衣帽库：展示当前用户衣物；[initialCategory] 为 `wardrobeCategories` 名称（六类之一），null 表示全部。
 class WardrobeLibraryPage extends StatefulWidget {
   const WardrobeLibraryPage({super.key, this.initialCategory});
 
@@ -2808,6 +2997,9 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
   bool _onlyWearable = false;
 
   static const int _kListFetchLimit = 100;
+  /// 预取列表前若干张的签名 URL + 磁盘缩略，减少网格里 [GarmentSignedImage] 双段转圈时间。
+  static const int _kPrefetchThumbCap = 24;
+  static const int _kPrefetchConcurrency = 4;
 
   @override
   void initState() {
@@ -2827,6 +3019,7 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
           _loading = false;
         });
       }
+      unawaited(_prefetchThumbnails(mem));
       unawaited(_load());
       return;
     }
@@ -2849,6 +3042,7 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
               _garments = disk;
               _loading = false;
             });
+            unawaited(_prefetchThumbnails(disk));
           }
         }
       }
@@ -2895,6 +3089,7 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
           _garments = list;
           _loading = false;
         });
+        unawaited(_prefetchThumbnails(list));
       } else {
         setState(() => _loading = false);
       }
@@ -2922,10 +3117,41 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
     }
   }
 
-  void _openDetail(String id) {
+  void _openDetail(Garment g) {
     Navigator.of(context)
-        .pushNamed(AppRoutes.clothesDetail, arguments: id)
+        .pushNamed(
+          AppRoutes.clothesDetail,
+          arguments: ClothesDetailRouteArgs(id: g.id, listSnapshot: g),
+        )
         .then((_) => _load());
+  }
+
+  Future<void> _prefetchThumbnails(List<Garment> garments) async {
+    if (garments.isEmpty) {
+      return;
+    }
+    final List<String> paths = garments
+        .take(_kPrefetchThumbCap)
+        .map((Garment g) => g.listDisplayImagePath)
+        .whereType<String>()
+        .map((String p) => p.trim())
+        .where((String p) => p.isNotEmpty)
+        .toList();
+    for (int i = 0; i < paths.length; i += _kPrefetchConcurrency) {
+      final int end = i + _kPrefetchConcurrency > paths.length
+          ? paths.length
+          : i + _kPrefetchConcurrency;
+      await Future.wait(
+        paths.sublist(i, end).map((String p) async {
+          try {
+            final String u = await _repo.createSignedImageUrl(p);
+            await FitgenieImageCache.manager.getSingleFile(u);
+          } catch (_) {
+            // 忽略单张失败，避免阻断整批
+          }
+        }),
+      );
+    }
   }
 
   @override
@@ -2952,7 +3178,7 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
     );
   }
 
-  static const int _kWardrobeThumbMemCacheWidth = 400;
+  static const int _kWardrobeThumbMemCacheWidth = 360;
 
   static const SliverGridDelegate _kWardrobeGridDelegate =
       SliverGridDelegateWithFixedCrossAxisCount(
@@ -3149,7 +3375,15 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
   Widget _buildWardrobeGridItem(Garment g) {
     return InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: () => _openDetail(g.id),
+      onTap: () => _openDetail(g),
+      onLongPress: () {
+        Navigator.of(context)
+            .pushNamed(
+              AppRoutes.addClothes,
+              arguments: AddClothesRouteArgs(editingGarment: g),
+            )
+            .then((_) => _load());
+      },
       child: SurfaceCard(
         padding: const EdgeInsets.all(8),
         child: Column(
@@ -3161,7 +3395,7 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
                 child: ColoredBox(
                   color: AppTheme.gray2,
                   child: GarmentSignedImage(
-                    imagePath: g.displayImagePath,
+                    imagePath: g.listDisplayImagePath,
                     fit: BoxFit.cover,
                     memCacheWidth: _kWardrobeThumbMemCacheWidth,
                   ),
@@ -3211,14 +3445,33 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final Object? args = ModalRoute.of(context)?.settings.arguments;
-    final String? id = args is String ? args : null;
+    String? id;
+    Garment? snapshot;
+    if (args is ClothesDetailRouteArgs) {
+      id = args.id;
+      snapshot = args.listSnapshot;
+    } else if (args is String && args.isNotEmpty) {
+      id = args;
+    }
     if (id != _routeGarmentId) {
       _routeGarmentId = id;
-      _loadGarment();
+      if (snapshot != null && snapshot.id == id) {
+        if (mounted) {
+          setState(() {
+            _garment = snapshot;
+            _loading = false;
+            _loadError = null;
+          });
+        }
+        unawaited(_loadGarment(blocking: false));
+      } else {
+        unawaited(_loadGarment(blocking: true));
+      }
     }
   }
 
-  Future<void> _loadGarment() async {
+  /// [blocking]==false：已有 [listSnapshot] 时后台补全，不盖全屏转圈。
+  Future<void> _loadGarment({bool blocking = true}) async {
     final String? id = _routeGarmentId;
     if (id == null) {
       if (mounted) {
@@ -3239,9 +3492,13 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
       }
       return;
     }
-    if (mounted) {
+    if (blocking && mounted) {
       setState(() {
         _loading = true;
+        _loadError = null;
+      });
+    } else if (mounted) {
+      setState(() {
         _loadError = null;
       });
     }
@@ -3260,7 +3517,9 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
         return;
       }
       setState(() {
-        _loadError = '$e';
+        if (blocking || _garment == null) {
+          _loadError = '$e';
+        }
         _loading = false;
       });
     }
@@ -3283,6 +3542,42 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
       return '厚';
     }
     return '很厚';
+  }
+
+  /// 详情卡片内「原图」预览：限制解码尺寸，避免与全屏同量；全屏见 [_openOriginalImageFullScreen]。
+  static const int _kOriginalPreviewMemWidth = 480;
+
+  void _openOriginalImageFullScreen(String storagePath) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (BuildContext ctx) {
+          return Scaffold(
+            backgroundColor: Colors.black,
+            appBar: AppBar(
+              backgroundColor: Colors.black,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              title: const Text('原图'),
+            ),
+            body: SafeArea(
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4,
+                child: Center(
+                  child: GarmentSignedImage(
+                    imagePath: storagePath,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -3328,10 +3623,14 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
         if (gid == null) {
           return;
         }
+        final Garment? g = _garment;
+        if (g == null) {
+          return;
+        }
         Navigator.of(context)
             .pushNamed(
               AppRoutes.addClothes,
-              arguments: gid,
+              arguments: AddClothesRouteArgs(editingGarment: g),
             )
             .then((Object? refreshed) {
           if (refreshed == true && mounted) {
@@ -3371,10 +3670,14 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
                   if (gid == null) {
                     return;
                   }
+                  final Garment? g = _garment;
+                  if (g == null) {
+                    return;
+                  }
                   Navigator.of(context)
                       .pushNamed(
                         AppRoutes.addClothes,
-                        arguments: gid,
+                        arguments: AddClothesRouteArgs(editingGarment: g),
                       )
                       .then((Object? refreshed) {
                     if (refreshed == true && mounted) {
@@ -3477,14 +3780,69 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
               color: AppTheme.gray10,
             ),
           ),
+          const SizedBox(height: 4),
+          Text(
+            '以下为压缩预览，点击查看高清原图',
+            style: TextStyle(
+              fontSize: 12,
+              color: AppTheme.gray7.withValues(alpha: 0.95),
+            ),
+          ),
           const SizedBox(height: 10),
-          ClipRRect(
+          Material(
+            color: AppTheme.gray2,
             borderRadius: BorderRadius.circular(12),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: GarmentSignedImage(
-                imagePath: orig,
-                fit: BoxFit.cover,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _openOriginalImageFullScreen(orig),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    GarmentSignedImage(
+                      imagePath: orig,
+                      fit: BoxFit.cover,
+                      memCacheWidth: _kOriginalPreviewMemWidth,
+                      filterQuality: FilterQuality.low,
+                    ),
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                Icons.fullscreen,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                '查看原图',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -3532,12 +3890,13 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
             ),
             const SizedBox(height: 20),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Expanded(
-                  child: LabeledValue(
+                  child: _GarmentTagLabeledBlock(
                     label: '衣物类型',
-                    value: g.typeDetail ?? g.category,
                     icon: '👔',
+                    tags: g.garmentTypeTags,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -3549,6 +3908,12 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+            _GarmentTagLabeledBlock(
+              label: '关键属性',
+              icon: '✨',
+              tags: g.keyAttributes,
             ),
             const SizedBox(height: 16),
             Row(
@@ -4129,6 +4494,63 @@ class _FakeSelectTile extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(hint, style: const TextStyle(fontSize: 12, color: AppTheme.gray7)),
+      ],
+    );
+  }
+}
+
+class _GarmentTagLabeledBlock extends StatelessWidget {
+  const _GarmentTagLabeledBlock({
+    required this.label,
+    required this.icon,
+    required this.tags,
+  });
+
+  final String label;
+  final String icon;
+  final List<String> tags;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget body = tags.isEmpty
+        ? const Text(
+            '未选择',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.gray7,
+            ),
+          )
+        : Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: tags
+                .map(
+                  (String t) => TDTag(
+                    t,
+                    theme: TDTagTheme.primary,
+                    isLight: true,
+                    shape: TDTagShape.round,
+                  ),
+                )
+                .toList(),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, color: AppTheme.gray7),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(icon, style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 8),
+            Expanded(child: body),
+          ],
+        ),
       ],
     );
   }

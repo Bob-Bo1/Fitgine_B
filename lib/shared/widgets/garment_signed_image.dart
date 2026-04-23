@@ -15,12 +15,15 @@ class GarmentSignedImage extends StatefulWidget {
     this.borderRadius,
     /// 列表缩略等场景建议 300–500，减少解码像素与内存占用。
     this.memCacheWidth,
+    /// 详情小预览可设 [FilterQuality.low]；全屏查看用 [FilterQuality.high]。
+    this.filterQuality = FilterQuality.medium,
   });
 
   final String? imagePath;
   final BoxFit fit;
   final BorderRadius? borderRadius;
   final int? memCacheWidth;
+  final FilterQuality filterQuality;
 
   @override
   State<GarmentSignedImage> createState() => _GarmentSignedImageState();
@@ -99,12 +102,21 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       );
     }
     final int? w = widget.memCacheWidth;
+    final int? diskW = w;
+    final int? diskH = w == null
+        ? null
+        : (w * 1.15).round(); // 略大于宽，与网格卡片竖长比配合，减轻磁盘原图全尺寸写入
     final CachedNetworkImage image = CachedNetworkImage(
       imageUrl: _url!,
       fit: widget.fit,
+      filterQuality: widget.filterQuality,
       memCacheWidth: w,
-      maxWidthDiskCache: w,
+      memCacheHeight: w,
+      maxWidthDiskCache: diskW,
+      maxHeightDiskCache: diskH,
       cacheManager: FitgenieImageCache.manager,
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
       placeholder: (BuildContext context, String s) {
         return const Center(
           child: SizedBox(

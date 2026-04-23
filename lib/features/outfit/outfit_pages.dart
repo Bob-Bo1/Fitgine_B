@@ -1,17 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tdesign_flutter/tdesign_flutter.dart';
 
+import '../../core/ai/coze_outfit_recommendation_service.dart';
+import '../../core/ai/outfit_recommendation_credentials.dart';
+import '../../core/ai/outfit_recommendation_payload.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/wardrobe/garment_constants.dart';
 import '../../core/wardrobe/outfit_slot_store.dart';
+import '../../core/weather/weather_city_store.dart';
 import '../../core/weather/weather_snapshot_cache.dart';
 import '../../core/supabase/supabase_credentials.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/models/garment.dart';
 import '../../data/models/outfit_history_row.dart';
+import '../../data/models/outfit_recommendation_result.dart';
 import '../../data/models/weather_snapshot.dart';
+import '../../data/repositories/garment_repository.dart';
 import '../../data/repositories/outfit_history_repository.dart';
+import '../../data/repositories/profile_repository.dart';
 import '../../shared/mock/mock_data.dart';
 import '../../shared/widgets/fitgenie_ui.dart';
+import '../../shared/widgets/garment_signed_image.dart';
 
 class MatchingCreatePage extends StatefulWidget {
   const MatchingCreatePage({super.key});
@@ -38,7 +48,9 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
   final OutfitSlotStore _outfitSlotStore = OutfitSlotStore();
   List<OutfitHistoryRow> _historyRows = <OutfitHistoryRow>[];
   bool _historyLoading = false;
-  Set<String> _outfitSlots = <String>{'衣服', '裤子', '鞋'};
+  Set<String> _outfitSlots = <String>{'衣服', '裤子', '鞋子'};
+  /// 非空时展示本次 Coze 返回的衣物（顺序与 `garment_ids` 一致）；为空时使用占位行。
+  List<Garment> _recommendedGarments = <Garment>[];
 
   @override
   void initState() {
@@ -107,6 +119,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
                 setState(() {
                   _scene = value;
                   _reason = outfitSceneCopy[value]!.reason;
+                  _recommendedGarments = <Garment>[];
                 });
                 showFitGenieToast(context, '已切换到$value');
               },
@@ -142,6 +155,79 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
         ),
       ),
       bottomBar: const FitGenieBottomNav(currentIndex: 1),
+    );
+  }
+
+  static String _outfitIconForCategory(String? category) {
+    switch (category) {
+      case '衣服':
+        return '👔';
+      case '裤子':
+        return '👖';
+      case '外套':
+        return '🧥';
+      case '鞋子':
+        return '👞';
+      case '包':
+        return '👜';
+      case '配饰':
+        return '💍';
+      default:
+        return '👔';
+    }
+  }
+
+  /// 有推荐结果时展示真实衣物；否则为原型四件套占位。
+  Widget _buildOutfitItemRow() {
+    if (_recommendedGarments.isNotEmpty) {
+      final List<Widget> children = <Widget>[];
+      for (int i = 0; i < _recommendedGarments.length; i++) {
+        if (i > 0) {
+          children.add(const SizedBox(width: 12));
+        }
+        final Garment g = _recommendedGarments[i];
+        final bool large = _recommendedGarments.length >= 2 && i == 1;
+        final bool small = _recommendedGarments.length > 4 && !large;
+        final String name =
+            g.name.length > 6 ? '${g.name.substring(0, 6)}…' : g.name;
+        children.add(
+          _OutfitItem(
+            icon: _outfitIconForCategory(g.category),
+            displayImagePath: g.listDisplayImagePath,
+            label: name,
+            large: large,
+            small: small,
+          ),
+        );
+      }
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: children,
+        ),
+      );
+    }
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.center,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: const <Widget>[
+          _OutfitItem(icon: '🧥', label: '风衣'),
+          SizedBox(width: 12),
+          _OutfitItem(icon: '👔', label: '衬衫', large: true),
+          SizedBox(width: 12),
+          _OutfitItem(icon: '👖', label: '西裤'),
+          SizedBox(width: 12),
+          _OutfitItem(icon: '👞', label: '皮鞋', small: true),
+        ],
+      ),
     );
   }
 
@@ -199,24 +285,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
                 end: Alignment.bottomCenter,
               ),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.center,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: const <Widget>[
-                  _OutfitItem(icon: '🧥', label: '风衣'),
-                  SizedBox(width: 12),
-                  _OutfitItem(icon: '👔', label: '衬衫', large: true),
-                  SizedBox(width: 12),
-                  _OutfitItem(icon: '👖', label: '西裤'),
-                  SizedBox(width: 12),
-                  _OutfitItem(icon: '👞', label: '皮鞋', small: true),
-                ],
-              ),
-            ),
+            child: _buildOutfitItemRow(),
           ),
           const SizedBox(height: 16),
           Container(
@@ -488,30 +557,160 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
   }
 
   Future<void> _regenerateOutfit() async {
-    await showMockLoading(context, message: '正在根据天气、库存和场景重新生成穿搭...');
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _reason = '已重新生成一套更轻盈的搭配方案，系统优先规避本周重复外套，并保留商务感。';
-    });
-    if (SupabaseCredentials.isConfigured) {
-      try {
-        await _outfitHistoryRepo.addSample(
-          title: '$_scene 搭配',
-          emoji: '👔',
-          note: _reason,
-        );
-        await _loadOutfitHistory();
-      } catch (_) {
-        // 忽略写入失败，仍以本地文案为准
+    if (!OutfitRecommendationCredentials.isConfigured) {
+      await showMockLoading(
+        context,
+        message: '正在根据天气、库存和场景重新生成穿搭...',
+      );
+      if (!mounted) {
+        return;
       }
+      setState(() {
+        _reason = '已重新生成一套更轻盈的搭配方案，系统优先规避本周重复外套，并保留商务感。';
+        _recommendedGarments = <Garment>[];
+      });
+      if (SupabaseCredentials.isConfigured) {
+        try {
+          await _outfitHistoryRepo.addSample(
+            title: '$_scene 搭配',
+            emoji: '👔',
+            note: _reason,
+          );
+          await _loadOutfitHistory();
+        } catch (_) {}
+      }
+      if (!mounted) {
+        return;
+      }
+      showFitGenieToast(
+        context,
+        '未配置 OUTFIT_RECOMMENDATION 工作流，已使用示例方案（可在 recognition_runtime 或 dart-define 中设置）。',
+        success: false,
+      );
+      return;
     }
+
+    if (!SupabaseCredentials.isConfigured) {
+      showFitGenieToast(context, '请配置并登录以拉取衣橱', success: false);
+      return;
+    }
+    final String? uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) {
+      showFitGenieToast(context, '请先登录', success: false);
+      return;
+    }
+
+    final GarmentRepository garmentRepo = GarmentRepository();
+    final List<Garment> wearable = await garmentRepo.listForCurrentUser(
+      onlyWearable: true,
+      listViewOnly: false,
+      limit: kOutfitWardrobeMaxItems,
+    );
     if (!mounted) {
       return;
     }
-    showFitGenieToast(context, '已生成新的穿搭方案', success: true);
+    if (wearable.isEmpty) {
+      showFitGenieToast(
+        context,
+        '衣橱中暂无可直接穿着的衣物，请添加或设为「可直接穿着」',
+        success: false,
+      );
+      return;
+    }
+
+    await runWithBlockingLoading(
+      context,
+      '正在请求穿搭推荐…',
+      () async {
+        final String city = await WeatherCityStore().getSelectedCity();
+        final profile = await ProfileRepository().fetchCurrentProfile();
+        final WeatherSnapshot? w = WeatherSnapshotCache.lastSuccess;
+        final Map<String, Object?> payload = OutfitRecommendationPayload.build(
+          userId: uid,
+          scene: _scene,
+          slotCategories: _outfitSlots,
+          filterLabels: _selectedFilters,
+          wardrobe: wearable,
+          profile: profile,
+          weather: w,
+          city: city,
+        );
+        final CozeOutfitRecommendationService svc =
+            CozeOutfitRecommendationService();
+        final result = await svc.run(payload);
+        if (!mounted) {
+          return;
+        }
+        if (!result.ok || result.outfit == null) {
+          showFitGenieToast(
+            context,
+            result.error ?? '推荐未返回有效结果',
+            success: false,
+          );
+          return;
+        }
+        final OutfitBlock ob = result.outfit!;
+        final List<Garment> found =
+            await garmentRepo.listByIds(ob.garmentIds);
+        if (!mounted) {
+          return;
+        }
+        final Map<String, Garment> byId = <String, Garment>{
+          for (final Garment g in found) g.id: g,
+        };
+        final List<Garment> ordered = <Garment>[];
+        for (final String id in ob.garmentIds) {
+          final Garment? g = byId[id];
+          if (g != null) {
+            ordered.add(g);
+          }
+        }
+        if (ordered.isEmpty) {
+          if (!mounted) {
+            return;
+          }
+          showFitGenieToast(
+            context,
+            '未匹配到推荐中的衣物，请重试',
+            success: false,
+          );
+          return;
+        }
+        setState(() {
+          _reason = ob.reason.trim().isNotEmpty
+              ? ob.reason
+              : '已根据天气与场景更新搭配。';
+          _recommendedGarments = ordered;
+        });
+        if (SupabaseCredentials.isConfigured) {
+          try {
+            final String note = _outfitHistoryNoteFromBlock(ob);
+            final String t = (ob.title != null && ob.title!.trim().isNotEmpty)
+                ? ob.title!.trim()
+                : '$_scene 搭配';
+            await _outfitHistoryRepo.addSample(
+              title: t,
+              emoji: '👔',
+              note: note,
+            );
+            await _loadOutfitHistory();
+          } catch (_) {}
+        }
+        if (mounted) {
+          showFitGenieToast(context, '已生成新的穿搭方案', success: true);
+        }
+      },
+    );
   }
+}
+
+String _outfitHistoryNoteFromBlock(OutfitBlock ob) {
+  final String r = ob.reason.trim();
+  final String ids = ob.garmentIds.join(',');
+  if (r.isEmpty) {
+    return 'garment_ids=$ids';
+  }
+  return '$r\ngarment_ids=$ids';
 }
 
 class TryOnPage extends StatefulWidget {
@@ -821,11 +1020,14 @@ class _OutfitItem extends StatelessWidget {
   const _OutfitItem({
     required this.icon,
     required this.label,
+    this.displayImagePath,
     this.large = false,
     this.small = false,
   });
 
   final String icon;
+  /// 与衣帽库一致：主图 [Garment.imagePathMaster] 优先，否则原图 [Garment.imagePath]。
+  final String? displayImagePath;
   final String label;
   final bool large;
   final bool small;
@@ -841,6 +1043,13 @@ class _OutfitItem extends StatelessWidget {
       boxSize = 56;
       fontSize = 28;
     }
+    final String? path = displayImagePath?.trim();
+    final bool usePhoto = path != null &&
+        path.isNotEmpty &&
+        SupabaseCredentials.isConfigured;
+    final double dpr = MediaQuery.devicePixelRatioOf(context);
+    final int memW =
+        (boxSize * dpr * 1.5).round().clamp(200, 800);
 
     return Column(
       children: <Widget>[
@@ -858,8 +1067,21 @@ class _OutfitItem extends StatelessWidget {
               ),
             ],
           ),
-          alignment: Alignment.center,
-          child: Text(icon, style: TextStyle(fontSize: fontSize)),
+          child: usePhoto
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: ColoredBox(
+                    color: AppTheme.gray2,
+                    child: SizedBox.expand(
+                      child: GarmentSignedImage(
+                        imagePath: path,
+                        fit: BoxFit.cover,
+                        memCacheWidth: memW,
+                      ),
+                    ),
+                  ),
+                )
+              : Center(child: Text(icon, style: TextStyle(fontSize: fontSize))),
         ),
         const SizedBox(height: 8),
         Text(

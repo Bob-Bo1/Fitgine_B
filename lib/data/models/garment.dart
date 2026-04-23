@@ -7,6 +7,8 @@ class Garment {
     required this.name,
     required this.category,
     this.typeDetail,
+    this.garmentTypeTags = const <String>[],
+    this.keyAttributes = const <String>[],
     this.sizeLabel,
     this.warmth,
     this.seasons = const <String>[],
@@ -18,6 +20,7 @@ class Garment {
     this.memberLabel,
     this.imagePath,
     this.imagePathMaster,
+    this.imagePathThumb,
     this.createdAt,
   });
 
@@ -26,6 +29,10 @@ class Garment {
   final String name;
   final String category;
   final String? typeDetail;
+  /// 衣物类型多选（替代原「衣物类型」红框主数据）。
+  final List<String> garmentTypeTags;
+  /// 关键属性多选。
+  final List<String> keyAttributes;
   final String? sizeLabel;
   final double? warmth;
   final List<String> seasons;
@@ -41,10 +48,16 @@ class Garment {
   /// 主图（抠图/展示优化）；为空时列表与详情大图使用 [imagePath]。
   final String? imagePathMaster;
 
+  /// 列表网格专用小图（JPEG）；为空时 [listDisplayImagePath] 回退到主图/原图。
+  final String? imagePathThumb;
+
   final DateTime? createdAt;
 
-  /// 列表/详情顶部大图：主图优先，否则原图。
+  /// 详情/编辑顶部大图：主图优先，否则原图（**不用**列表缩略）。
   String? get displayImagePath => imagePathMaster ?? imagePath;
+
+  /// 衣帽库网格、穿搭小图等：优先缩略，否则与 [displayImagePath] 一致。
+  String? get listDisplayImagePath => imagePathThumb ?? imagePathMaster ?? imagePath;
 
   /// 是否可作为默认穿搭候选（待清洗/送洗中排除）。
   bool get isWearable => washStatus == kWearableWashStatus;
@@ -56,6 +69,8 @@ class Garment {
       name: json['name'] as String? ?? '未命名衣物',
       category: json['category'] as String,
       typeDetail: json['type_detail'] as String?,
+      garmentTypeTags: _stringList(json['garment_type_tags']),
+      keyAttributes: _stringList(json['key_attributes']),
       sizeLabel: json['size_label'] as String?,
       warmth: (json['warmth'] as num?)?.toDouble(),
       seasons: _stringList(json['seasons']),
@@ -67,6 +82,7 @@ class Garment {
       memberLabel: json['member_label'] as String?,
       imagePath: json['image_path'] as String?,
       imagePathMaster: json['image_path_master'] as String?,
+      imagePathThumb: json['image_path_thumb'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String)
           : null,
@@ -78,7 +94,10 @@ class Garment {
       return const <String>[];
     }
     if (value is List) {
-      return value.map((dynamic e) => e.toString()).toList();
+      return value
+          .map((dynamic e) => e.toString().trim())
+          .where((String s) => s.isNotEmpty)
+          .toList();
     }
     return const <String>[];
   }
@@ -91,6 +110,8 @@ class Garment {
       'name': name,
       'category': category,
       if (typeDetail != null) 'type_detail': typeDetail,
+      'garment_type_tags': garmentTypeTags,
+      'key_attributes': keyAttributes,
       if (sizeLabel != null) 'size_label': sizeLabel,
       if (warmth != null) 'warmth': warmth,
       'seasons': seasons,
@@ -102,6 +123,7 @@ class Garment {
       if (memberLabel != null) 'member_label': memberLabel,
       if (imagePath != null) 'image_path': imagePath,
       if (imagePathMaster != null) 'image_path_master': imagePathMaster,
+      if (imagePathThumb != null) 'image_path_thumb': imagePathThumb,
       if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
     };
   }
@@ -111,6 +133,8 @@ class Garment {
       'name': name,
       'category': category,
       if (typeDetail != null) 'type_detail': typeDetail,
+      'garment_type_tags': garmentTypeTags,
+      'key_attributes': keyAttributes,
       if (sizeLabel != null) 'size_label': sizeLabel,
       if (warmth != null) 'warmth': warmth,
       'seasons': seasons,
@@ -122,6 +146,7 @@ class Garment {
       if (memberLabel != null) 'member_label': memberLabel,
       if (imagePath != null) 'image_path': imagePath,
       if (imagePathMaster != null) 'image_path_master': imagePathMaster,
+      if (imagePathThumb != null) 'image_path_thumb': imagePathThumb,
     };
   }
 }
