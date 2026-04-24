@@ -10,6 +10,9 @@ class OutfitRecommendationPayload {
   const OutfitRecommendationPayload._();
 
   /// [city] 为 `WeatherCityStore.getSelectedCity()` 结果；[weather] 可为空，仍发出其余字段。
+  ///
+  /// [scenes] 为多选场景时全部候选项；[scene] 仍为工作流主键（通常取 [scenes] 排序后首项）。
+  /// [outfitDate]、[lockedGarmentIdsByCategory] 供工作流扩展消费；旧工作流可忽略。
   static Map<String, Object?> build({
     required String userId,
     required String scene,
@@ -19,6 +22,9 @@ class OutfitRecommendationPayload {
     AppProfile? profile,
     WeatherSnapshot? weather,
     String? city,
+    List<String>? scenes,
+    DateTime? outfitDate,
+    Map<String, List<String>>? lockedGarmentIdsByCategory,
   }) {
     final List<Map<String, Object?>> items = <Map<String, Object?>>[];
     final int n = wardrobe.length > kOutfitWardrobeMaxItems
@@ -37,6 +43,25 @@ class OutfitRecommendationPayload {
     };
     if (city != null && city.trim().isNotEmpty) {
       out['city'] = city.trim();
+    }
+    if (scenes != null && scenes.isNotEmpty) {
+      final List<String> sorted = <String>[...scenes]..sort();
+      out['scenes'] = sorted;
+    }
+    if (outfitDate != null) {
+      out['outfit_date'] = outfitDate.toIso8601String().split('T').first;
+    }
+    if (lockedGarmentIdsByCategory != null && lockedGarmentIdsByCategory.isNotEmpty) {
+      final Map<String, Object?> m = <String, Object?>{};
+      for (final MapEntry<String, List<String>> e
+          in lockedGarmentIdsByCategory.entries) {
+        if (e.value.isNotEmpty) {
+          m[e.key] = e.value;
+        }
+      }
+      if (m.isNotEmpty) {
+        out['locked_garment_ids_by_category'] = m;
+      }
     }
     if (profile != null) {
       out['user_profile'] = <String, Object?>{

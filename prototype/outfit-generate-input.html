@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FitGenie - 智能穿搭（生成前选择）</title>
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    :root {
+      --og-pad-h: 10px;
+      --og-gap: 6px;
+    }
+
+    .og-page {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: var(--td-bg);
+      padding: 0 0 6px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .og-page::-webkit-scrollbar { display: none; }
+
+    .og-section {
+      margin: 0 var(--og-pad-h) 5px;
+    }
+    .og-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--td-gray-7);
+      margin: 2px 2px 3px;
+      letter-spacing: 0.02em;
+    }
+    .og-hint {
+      font-size: 10px;
+      color: var(--td-gray-6);
+      line-height: 1.35;
+      margin: 2px 2px 0;
+    }
+
+    /* 城市行 */
+    .og-city-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 2px 4px;
+      font-size: 12px;
+      color: var(--td-gray-8);
+    }
+    .og-city-bar strong { color: var(--td-gray-10); font-weight: 500; }
+    .og-link {
+      color: var(--td-primary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* 选日子 三卡 */
+    .og-day-row {
+      display: flex;
+      gap: 6px;
+    }
+    .og-day-card {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+      padding: 8px 4px 6px;
+      border-radius: 10px;
+      background: var(--td-white);
+      border: 1.5px solid var(--td-gray-3);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .og-day-card.active {
+      background: linear-gradient(180deg, #E8F0FE 0%, #F5F8FF 100%);
+      border-color: var(--td-primary);
+      box-shadow: 0 1px 4px rgba(0, 82, 217, 0.12);
+    }
+    .og-day-date {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--td-gray-10);
+      line-height: 1.2;
+    }
+    .og-day-card.active .og-day-date { color: var(--td-primary); }
+    .og-day-wk {
+      font-size: 10px;
+      color: var(--td-gray-7);
+      margin-top: 2px;
+    }
+    .og-day-ico { font-size: 22px; line-height: 1; margin: 4px 0 2px; }
+    .og-day-temp {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--td-gray-9);
+    }
+
+    .og-tile {
+      background: var(--td-white);
+      border-radius: 10px;
+      padding: 6px 8px 8px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    /* 成员 */
+    .og-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .og-chip {
+      padding: 5px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      color: var(--td-gray-8);
+      background: var(--td-gray-2);
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .og-chip.active {
+      color: var(--td-primary);
+      background: var(--td-primary-light);
+      border-color: rgba(0, 82, 217, 0.22);
+      font-weight: 600;
+    }
+
+    /* 场景与成员：同款 og-chip */
+    .og-chips--scene { margin-top: 0; }
+
+    /* 品类：整行可点（除右栏）；多选仅小图、单件图+名 */
+    .og-cat-list { display: flex; flex-direction: column; gap: 6px; }
+    .og-cat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--td-gray-1);
+      border: 1.5px solid var(--td-gray-3);
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .og-cat-row.on {
+      background: var(--td-primary-light);
+      border-color: rgba(0, 82, 217, 0.35);
+    }
+    .og-cat-cta { cursor: default; }
+    .og-cat-hd {
+      flex: 1;
+      min-width: 0;
+      pointer-events: none;
+    }
+    .og-cat-hd .og-cat-name {
+      font-size: 13px;
+      color: var(--td-gray-10);
+      font-weight: 600;
+    }
+    .og-cat-row:not(.on) .og-cat-hd .og-cat-name { color: var(--td-gray-6); }
+    .og-cat-cta {
+      flex-shrink: 0;
+      max-width: 60%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      min-height: 28px;
+    }
+    .og-cat-row:not(.on) .og-cat-cta { opacity: 0.45; pointer-events: none; }
+    .og-unspec {
+      font-size: 12px;
+      color: var(--td-primary);
+      font-weight: 500;
+      cursor: pointer;
+      padding: 4px 2px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .og-unspec.og-unspec--hidden { display: none; }
+    .og-cat-selroot { display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
+    .og-cat-selroot.og-cat-sel--hidden { display: none; }
+    .og-cat-sel-1 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .og-cat-sel-img {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      background: var(--td-gray-3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .og-cat-sel-name {
+      font-size: 12px;
+      color: var(--td-gray-9);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 7em;
+    }
+    .og-cat-sel-x {
+      width: 20px;
+      line-height: 20px;
+      text-align: center;
+      color: var(--td-gray-6);
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .og-cat-sel-m {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: flex-end;
+    }
+    .og-imb {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .og-imb-face {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      background: var(--td-gray-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+    .og-imb-x {
+      line-height: 1;
+      font-size: 11px;
+      color: var(--td-gray-6);
+      cursor: pointer;
+      margin-top: 1px;
+      user-select: none;
+    }
+
+    .og-cta {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-width: var(--iphone-width);
+      margin: 0 auto;
+      background: var(--td-white);
+      padding: 6px 12px calc(6px + var(--iphone-safe-bottom));
+      border-top: 0.5px solid var(--td-gray-3);
+      z-index: 20;
+    }
+    .og-cta .td-btn-large {
+      padding: 11px 20px;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="iphone-frame">
+    <div class="iphone-screen" style="display: flex; flex-direction: column; height: 100%;">
+      <div class="status-bar">
+        <span class="time">9:41</span>
+        <div class="icons">
+          <span class="signal"></span>
+          <span class="wifi"></span>
+          <div class="battery">
+            <div class="battery-level"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-bar" style="border-bottom: none;">
+        <div class="back-btn">‹</div>
+        <div class="title">智能穿搭</div>
+        <div class="right-btn" style="font-size: 12px; padding: 4px 8px;"> </div>
+      </div>
+
+      <div class="og-page" id="ogPage">
+        <div class="og-section" style="margin-top: 2px;">
+          <div class="og-city-bar">
+            <span>与首页天气同源 · <strong id="ogCityName">杭州</strong></span>
+            <span class="og-link" id="ogCityLink">换城</span>
+          </div>
+          <div class="og-day-row" id="ogDayRow" role="radiogroup" aria-label="选日子">
+            <!-- 由脚本填充 今起三日 -->
+          </div>
+        </div>
+
+        <div class="og-section">
+          <div class="og-tile">
+            <div class="og-chips" id="ogMembers">
+              <div class="og-chip active" data-m="0">爸爸</div>
+              <div class="og-chip" data-m="1">妈妈</div>
+              <div class="og-chip" data-m="2">宝贝</div>
+            </div>
+            <p class="og-hint">资料与衣橱随所选成员，本页不填</p>
+          </div>
+        </div>
+
+        <div class="og-section">
+          <div class="og-label">场景（可多选 · 择一生成单套）</div>
+          <div class="og-tile">
+            <div class="og-chips og-chips--scene" id="ogScenes">
+              <div class="og-chip active" data-s="c">通勤</div>
+              <div class="og-chip" data-s="l">休闲出游</div>
+              <div class="og-chip" data-s="s">运动健身</div>
+              <div class="og-chip" data-s="f">正式场合</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="og-section" style="margin-bottom: 62px;">
+          <div class="og-label">本套品类（B：仅这些槽位 · 可指定单品）</div>
+          <div class="og-tile" id="ogCats">
+            <div class="og-cat-list">
+              <div class="og-cat-row on" data-cat="top">
+                <div class="og-cat-hd"><div class="og-cat-name">上衣</div></div>
+                <div class="og-cat-cta" data-cta>
+                  <span class="og-unspec og-unspec--hidden" data-unspec>未指定</span>
+                  <div class="og-cat-selroot" data-selroot></div>
+                </div>
+              </div>
+              <div class="og-cat-row on" data-cat="btm">
+                <div class="og-cat-hd"><div class="og-cat-name">裤子</div></div>
+                <div class="og-cat-cta" data-cta>
+                  <span class="og-unspec" data-unspec>未指定</span>
+                  <div class="og-cat-selroot og-cat-sel--hidden" data-selroot></div>
+                </div>
+              </div>
+              <div class="og-cat-row" data-cat="out">
+                <div class="og-cat-hd"><div class="og-cat-name">外套</div></div>
+                <div class="og-cat-cta" data-cta>
+                  <span class="og-unspec og-unspec--hidden" data-unspec>未指定</span>
+                  <div class="og-cat-selroot og-cat-sel--hidden" data-selroot></div>
+                </div>
+              </div>
+              <div class="og-cat-row on" data-cat="sho">
+                <div class="og-cat-hd"><div class="og-cat-name">鞋</div></div>
+                <div class="og-cat-cta" data-cta>
+                  <span class="og-unspec" data-unspec>未指定</span>
+                  <div class="og-cat-selroot og-cat-sel--hidden" data-selroot></div>
+                </div>
+              </div>
+              <div class="og-cat-row" data-cat="bag">
+                <div class="og-cat-hd"><div class="og-cat-name">包</div></div>
+                <div class="og-cat-cta" data-cta>
+                  <span class="og-unspec og-unspec--hidden" data-unspec>未指定</span>
+                  <div class="og-cat-selroot og-cat-sel--hidden" data-selroot></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="og-cta">
+        <button type="button" class="td-btn td-btn-primary td-btn-large" style="width: 100%;" id="ogBtn">生成穿搭</button>
+      </div>
+
+      <div class="safe-area-bottom"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const wk = ['日', '一', '二', '三', '四', '五', '六'];
+      const weathers = [
+        { icon: '⛅', lo: 10, hi: 23 },
+        { icon: '☀️', lo: 10, hi: 26 },
+        { icon: '⛅', lo: 14, hi: 29 }
+      ];
+      const row = document.getElementById('ogDayRow');
+      const t0 = new Date();
+      t0.setHours(0, 0, 0, 0);
+      for (let i = 0; i < 3; i++) {
+        const d = new Date(t0);
+        d.setDate(t0.getDate() + i);
+        const m = d.getMonth() + 1;
+        const day = d.getDate();
+        const w = weathers[i] || weathers[0];
+        const card = document.createElement('div');
+        card.className = 'og-day-card' + (i === 0 ? ' active' : '');
+        card.setAttribute('role', 'radio');
+        card.setAttribute('aria-checked', i === 0 ? 'true' : 'false');
+        card.setAttribute('data-index', String(i));
+        card.innerHTML = '<div class="og-day-date">' + m + '/' + day + '</div>' +
+          '<div class="og-day-wk">周' + wk[d.getDay()] + '</div>' +
+          '<div class="og-day-ico" aria-hidden="true">' + w.icon + '</div>' +
+          '<div class="og-day-temp">' + w.lo + '° / ' + w.hi + '°</div>';
+        card.addEventListener('click', function () {
+          row.querySelectorAll('.og-day-card').forEach(function (c) {
+            c.classList.remove('active');
+            c.setAttribute('aria-checked', 'false');
+          });
+          card.classList.add('active');
+          card.setAttribute('aria-checked', 'true');
+        });
+        row.appendChild(card);
+      }
+
+      document.getElementById('ogCityLink').addEventListener('click', function (e) {
+        e.preventDefault();
+        /* 与首页同源的换城，真机中接入 */
+      });
+
+      document.querySelectorAll('#ogMembers .og-chip').forEach(function (el) {
+        el.addEventListener('click', function () {
+          el.parentElement.querySelectorAll('.og-chip').forEach(function (c) { c.classList.remove('active'); });
+          el.classList.add('active');
+        });
+      });
+
+      document.querySelectorAll('#ogScenes .og-chip').forEach(function (el) {
+        el.addEventListener('click', function () {
+          el.classList.toggle('active');
+        });
+      });
+
+      function escapeHtml(s) {
+        var d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML;
+      }
+
+      /** 原型：多选时仅小图，无名字 */
+      function applyMockWardrobePick(row) {
+        row._picks = [
+          { icon: '👔' },
+          { icon: '👕' },
+          { icon: '🥼' }
+        ];
+        renderPicksRow(row);
+      }
+
+      function renderPicksRow(row) {
+        var on = row.classList.contains('on');
+        var unspec = row.querySelector('[data-unspec]');
+        var root = row.querySelector('[data-selroot]');
+        if (!on) {
+          if (unspec) unspec.classList.add('og-unspec--hidden');
+          if (root) {
+            root.classList.add('og-cat-sel--hidden');
+            root.innerHTML = '';
+          }
+          return;
+        }
+        var picks = row._picks || [];
+        if (picks.length === 0) {
+          if (unspec) unspec.classList.remove('og-unspec--hidden');
+          if (root) {
+            root.classList.add('og-cat-sel--hidden');
+            root.innerHTML = '';
+          }
+          return;
+        }
+        if (unspec) unspec.classList.add('og-unspec--hidden');
+        if (root) root.classList.remove('og-cat-sel--hidden');
+        if (picks.length === 1) {
+          var p0 = picks[0];
+          var nameHtml = p0.name ? '<span class="og-cat-sel-name">' + escapeHtml(p0.name) + '</span>' : '';
+          root.innerHTML =
+            '<div class="og-cat-sel-1"><div class="og-cat-sel-img">' + p0.icon + '</div>' + nameHtml +
+            '<span class="og-cat-sel-x" data-cat-clear="1" title="清除为未指定">×</span></div>';
+        } else {
+          var htmlM = '<div class="og-cat-sel-m">';
+          picks.forEach(function (p, i) {
+            htmlM += '<div class="og-imb"><div class="og-imb-face">' + p.icon + '</div>' +
+              '<span class="og-imb-x" data-imb-idx="' + i + '">×</span></div>';
+          });
+          htmlM += '</div>';
+          root.innerHTML = htmlM;
+        }
+      }
+
+      document.querySelectorAll('.og-cat-row').forEach(function (row) {
+        var cat = row.getAttribute('data-cat');
+        if (cat === 'top') {
+          row._picks = [{ icon: '👕', name: '白色圆领 T 恤' }];
+        } else {
+          row._picks = [];
+        }
+
+        var cta = row.querySelector('[data-cta]');
+        var unspec = row.querySelector('[data-unspec]');
+
+        row.addEventListener('click', function (e) {
+          if (e.target.closest('.og-cat-cta')) return;
+          var was = row.classList.contains('on');
+          row.classList.toggle('on');
+          if (was && !row.classList.contains('on')) {
+            row._picks = [];
+          }
+          if (!was && row.classList.contains('on')) {
+            row._picks = [];
+          }
+          renderPicksRow(row);
+        });
+
+        if (cta) {
+          cta.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var ix = e.target.closest('[data-imb-idx]');
+            if (ix) {
+              var idx = parseInt(ix.getAttribute('data-imb-idx'), 10);
+              if (row._picks && !isNaN(idx) && row._picks.length > 1) {
+                row._picks.splice(idx, 1);
+                renderPicksRow(row);
+              }
+              return;
+            }
+            if (e.target.closest('[data-cat-clear]')) {
+              row._picks = [];
+              renderPicksRow(row);
+            }
+          });
+        }
+
+        if (unspec) {
+          unspec.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (!row.classList.contains('on')) return;
+            applyMockWardrobePick(row);
+          });
+        }
+
+        renderPicksRow(row);
+      });
+    })();
+  </script>
+</html>

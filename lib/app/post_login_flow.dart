@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/family/post_login_cloud_sync.dart';
 import '../core/family/post_login_prefs.dart';
 import '../core/supabase/supabase_credentials.dart';
-import '../core/theme/app_theme.dart';import '../features/family/family_onboarding_page.dart';
+import '../core/theme/app_theme.dart';
+import '../features/family/family_onboarding_page.dart';
 import '../features/family/member_profile_setup_page.dart';
 import '../features/wardrobe/wardrobe_pages.dart';
 
@@ -22,12 +25,43 @@ class _PostLoginFlowState extends State<PostLoginFlow> {
   @override
   void initState() {
     super.initState();
-    _reloadStage();
+    unawaited(_loadLocalThenBackgroundCloud());
   }
 
-  Future<void> _reloadStage() async {
+  void _setStageFromLocalPrefs(bool ob, bool prof) {
+    if (!ob) {
+      _stage = _PostLoginStage.onboarding;
+    } else if (!prof) {
+      _stage = _PostLoginStage.profileSetup;
+    } else {
+      _stage = _PostLoginStage.home;
+    }
+  }
+
+  /// 先读本地 [PostLoginPrefs] 立刻出界面，再从 Supabase 补齐 prefs 后可能改阶段，避免冷启动长白屏。
+  Future<void> _loadLocalThenBackgroundCloud() async {
+    final bool ob = await PostLoginPrefs.isFamilyOnboardingCompleted();
+    final bool prof = await PostLoginPrefs.isMemberProfileCompleted();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _setStageFromLocalPrefs(ob, prof);
+      _loading = false;
+    });
     if (SupabaseCredentials.isConfigured) {
+      unawaited(_applyCloudAndReconcile());
+    }
+  }
+
+  Future<void> _applyCloudAndReconcile() async {
+    try {
       await applyCloudStateToLocalPostLoginPrefs();
+    } catch (_) {
+      // 已由 [applyCloudStateToLocalPostLoginPrefs] 内部 try/catch，此处兜底
+    }
+    if (!mounted) {
+      return;
     }
     final bool ob = await PostLoginPrefs.isFamilyOnboardingCompleted();
     final bool prof = await PostLoginPrefs.isMemberProfileCompleted();
@@ -35,14 +69,7 @@ class _PostLoginFlowState extends State<PostLoginFlow> {
       return;
     }
     setState(() {
-      if (!ob) {
-        _stage = _PostLoginStage.onboarding;
-      } else if (!prof) {
-        _stage = _PostLoginStage.profileSetup;
-      } else {
-        _stage = _PostLoginStage.home;
-      }
-      _loading = false;
+      _setStageFromLocalPrefs(ob, prof);
     });
   }
 

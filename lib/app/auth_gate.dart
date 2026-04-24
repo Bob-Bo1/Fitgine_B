@@ -21,9 +21,11 @@ class FitGenieAuthGate extends StatelessWidget {
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
       builder: (BuildContext context, AsyncSnapshot<AuthState> snapshot) {
+        final Session? session = snapshot.data?.session ??
+            Supabase.instance.client.auth.currentSession;
         if (snapshot.connectionState == ConnectionState.waiting &&
             snapshot.data == null &&
-            Supabase.instance.client.auth.currentSession == null) {
+            session == null) {
           return const Scaffold(
             backgroundColor: AppTheme.bg,
             body: Center(
@@ -31,9 +33,6 @@ class FitGenieAuthGate extends StatelessWidget {
             ),
           );
         }
-
-        final Session? session = snapshot.data?.session ??
-            Supabase.instance.client.auth.currentSession;
 
         if (session == null) {
           return const LoginPage();

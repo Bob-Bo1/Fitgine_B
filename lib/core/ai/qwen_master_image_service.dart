@@ -17,13 +17,22 @@ const String kQwenImageModelDefault = 'wan2.7-image';
 const String kMasterImageEditPrompt =
     '先判断原图主体属于哪一类：衣服（上装）、裤子、首饰、外套、鞋。一次只输出这一类里的一件商品，不要凭空画出原图没有的服饰或配饰，不要成套搭配。'
     '若画面里同时出现多件或多类，只保留视觉占比最大的那一件，其余去掉。若有人物，去掉人体，只保留这一件商品。'
-    '抠图：背景全透明，仅保留商品与必要投影，不要白底或灰底。'
-    '摆拍成电商主图：光线柔和均匀、居中、材质清晰；衣服、裤子、首饰、外套用正视图（正面展示）；鞋用约 45° 俯视。'
+    '【背景必须透明】整图须为带透明通道的 PNG 语义：仅保留紧贴商品外轮廓的像素，其余区域 alpha=0。'
+    '不得出现与服装本体分离的色块、灰斑、水渍状、椭圆形或块状阴影、地面/台面接触影、外扩投影。商品下方禁止任何「孤立阴影」或装饰性灰团。'
+    '禁止白底、灰底、浅色底、渐变底、棚拍幕布、墙面、地面、台面等实色或纹理背景。'
+    '【构图与尺寸】采用「紧凑主图」：单件商品在画幅中尽量放大，主轮廓占据画面可见面积的主要部分（约七成以上），四周留白少，不要细长竖条或上下空洞很大的排版。长宽比宜接近 1:1 或 4:5，避免在过高画布上只放一小件。'
+    '光线柔和均匀、主体视觉居中、材质清晰；衣服、裤子、首饰、外套用正视图（正面展示）；鞋用约 45° 俯视。'
     '保持款式与颜色真实，不添加水印、文字、标价或装饰框。';
 
 /// 与 [kMasterImageEditPrompt] 配套的负面描述（英文便于多数图像模型解析）。
 const String _kMasterImageNegativePrompt =
-    'white background, gray background, solid backdrop, gradient background, '
+    'white background, gray background, beige background, cream background, '
+    'solid backdrop, opaque background, studio background, gradient background, '
+    'floor, wall, table, surface, environment, room, indoor scene, '
+    'ground shadow, contact shadow, drop shadow, cast shadow, shadow puddle, '
+    'product shadow, floating shadow, soft blob under garment, '
+    'reflection on floor, isolated gray shape, stain, smudge, '
+    'huge empty margins, tiny product, letterboxing, tall canvas with small item, '
     'human body, face, skin, hands, feet, hair, '
     'watermark, text, logo, price tag, frame, heavy blur, '
     'multiple garments, full outfit, coordinated look, extra clothing, lookbook, '

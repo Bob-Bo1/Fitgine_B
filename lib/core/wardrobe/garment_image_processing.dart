@@ -10,6 +10,14 @@ const int kGarmentMasterJpegQuality = 85;
 const int kGarmentListThumbMaxLongEdge = 400;
 const int kGarmentListThumbJpegQuality = 80;
 
+/// 按「有内容的像素」收紧边界：有透明通道时去透明边，否则去与左上像素同色的边（如白/灰底留白）。
+img.Image _trimToContentOrBackground(img.Image src) {
+  if (src.hasAlpha) {
+    return img.trim(src, mode: img.TrimMode.transparent);
+  }
+  return img.trim(src, mode: img.TrimMode.topLeftColor);
+}
+
 img.Image _resizeMaxLongEdge(img.Image src, int maxEdge) {
   final int w = src.width;
   final int h = src.height;
@@ -62,6 +70,12 @@ Uint8List buildListThumbnailJpeg(
   if (decoded == null) {
     return source;
   }
-  final img.Image resized = _resizeMaxLongEdge(decoded, edge);
+  final img.Image tight = _trimToContentOrBackground(decoded);
+  final img.Image resized = _resizeMaxLongEdge(tight, edge);
   return Uint8List.fromList(img.encodeJpg(resized, quality: q));
+}
+
+/// 供 [compute] 使用：对任意来源字节再生成列表用缩略，含内容区裁边（衣帽库现网老缩略可即时变居中）。
+Uint8List reprocessListDisplayThumbBytes(Uint8List source) {
+  return buildListThumbnailJpeg(source);
 }

@@ -1,9 +1,11 @@
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import '../family/family_manage_cache.dart';
+import '../wardrobe/garment_detail_cache.dart';
 import '../wardrobe/wardrobe_list_cache.dart';
 import '../../data/repositories/garment_repository.dart';
 import 'fitgenie_disk_cache.dart';
+import '../wardrobe/garment_list_thumb_reprocess_cache.dart';
 
 /// 用户手动触发的「清除 Supabase 数据与网络图片的本地落盘/内存缓存」。
 class UserManagedCache {
@@ -11,9 +13,11 @@ class UserManagedCache {
 
   static Future<void> clearAll() async {
     WardrobeListCache.clearMemory();
+    GarmentDetailCache.clearMemory();
     FamilyManageCache.clearMemory();
     await FitgenieDiskCache.clearSupabaseCacheDirectory();
     await FitgenieImageCache.clearAll();
+    GarmentListThumbReprocessCache.clear();
     GarmentRepository.clearSignedUrlMemoryCache();
   }
 }

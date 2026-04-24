@@ -9,8 +9,11 @@ import '../../features/auth/auth_pages.dart';
 import '../../features/family/family_onboarding_page.dart';
 import '../../features/family/family_pages.dart';
 import '../../features/family/member_profile_setup_page.dart';
+import '../../features/outfit/outfit_generate_input_page.dart';
 import '../../features/outfit/outfit_pages.dart';
+import '../../features/outfit/outfit_route_args.dart';
 import '../../features/wardrobe/garment_taxonomy_editor_page.dart';
+import '../../features/wardrobe/wardrobe_library_route_args.dart';
 import '../../features/wardrobe/wardrobe_pages.dart';
 
 class AppRoutes {
@@ -19,6 +22,7 @@ class AppRoutes {
   static const String register = '/register';
   static const String addClothes = '/add-clothes';
   static const String matchingCreate = '/matching-create';
+  static const String outfitGenerateInput = '/outfit-generate';
   static const String familyManage = '/family-manage';
   static const String wardrobeLibrary = '/wardrobe-library';
   static const String clothesDetail = '/clothes-detail';
@@ -48,7 +52,6 @@ class AppRoutes {
       <String, WidgetBuilder>{
         login: (_) => const LoginPage(),
         register: (_) => const RegisterPage(),
-        matchingCreate: (_) => const MatchingCreatePage(),
         familyManage: (_) => const FamilyManagePage(),
         clothesDetail: (_) => const ClothesDetailPage(),
         memberStat: (_) => const MemberStatPage(),
@@ -108,24 +111,45 @@ class AppRoutes {
           ),
         );
       }
-      case matchingCreate:
+      case matchingCreate: {
+        final Object? a = settings.arguments;
+        final MatchingCreateRouteArgs? m =
+            a is MatchingCreateRouteArgs ? a : null;
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (_) => const MatchingCreatePage(),
+          builder: (_) => MatchingCreatePage(routeArgs: m),
+        );
+      }
+      case outfitGenerateInput:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const OutfitGenerateInputPage(),
         );
       case familyManage:
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => const FamilyManagePage(),
         );
-      case wardrobeLibrary:
+      case wardrobeLibrary: {
         final Object? libArgs = settings.arguments;
+        if (libArgs is WardrobeLibraryRouteArgs) {
+          return MaterialPageRoute<List<Garment>?>(
+            settings: settings,
+            builder: (_) => WardrobeLibraryPage(
+              initialCategory: libArgs.initialCategory,
+              pickerMode: libArgs.pickerMode,
+              memberLabel: libArgs.memberLabel,
+              initialSelectedIds: libArgs.initialSelectedIds,
+            ),
+          );
+        }
         final String? category =
             libArgs is String && libArgs.isNotEmpty ? libArgs : null;
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => WardrobeLibraryPage(initialCategory: category),
         );
+      }
       case clothesDetail:
         return MaterialPageRoute<void>(
           settings: settings,

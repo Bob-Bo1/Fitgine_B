@@ -1,0 +1,71 @@
+# =============================================================================
+# 穿搭推荐工作流 - HTTP 自测（与 App 一致：请求体仅顶层键 payload）
+# =============================================================================
+# 本文件 = 使用说明。真实密钥不要提交到 git；只在你自己电脑里用。
+#
+# --- 一、在 Coze / 扣子里拿到两个信息 ---
+#
+# 1）用浏览器打开 Coze 或「扣子」工作台，进入你做好的「一件穿搭推荐」工作流。
+#
+# 2）找到「发布 / 发布工作流 / 以 API 发布」一类入口（不同版本菜单位置可能叫「发布为 API」
+#    或「API 调用」；要点是：能生成「HTTP 调用的说明页」的那一项）。
+#
+# 3）在发布说明里复制：
+#    - 「请求地址 / Endpoint / 调用 URL」
+#      整段以 https 开头。常见形式类似：……coze.……/v1/…… 或 ……coze.site/……
+#      以你页面上显示的为准，不要自己猜域名。
+#    - 「Token / 密钥 / API Key / 鉴权」
+#      常配合 Header：Authorization: Bearer 后面那一长串。有的页面把「pat_ 或
+#      sat_ 开头」的一整段当密钥 —— 复制**完整一串**，不要多空格、不要只复制半段。
+#
+# 4）若页面上是「分开展示：URL 一段 + 请再点生成 Token」就分别复制；有「工作流
+#    试运行」的 curl 示例也可以直接对照里面的 URL 和 Token 长什么样。
+#
+# --- 二、在你电脑上执行（推荐：Windows 自带 PowerShell）---
+#
+# 1）先打开该项目的根目录。例如你克隆在：
+#     D:\02_AiCoding\FitGenie_B
+#    在资源管理器地址栏输入 powershell 回车，或「右键 → 在终端中打开」。
+#
+# 2）确认两个文件同目录关系正确（在根目录时应有）：
+#     tool\outfit_recommendation_test_payload.json
+#
+# 3）在 PowerShell 里粘下面**一整行**（自己改三处后回车）：
+#    改 <Endpoint_URL>  = 上一步的完整 https 地址（保留双引号）
+#    改 <YOUR_BEARER_TOKEN> = 密钥本身（**不要**先写 "Bearer "，下面已经写了）
+#
+#     curl.exe -Method POST -Uri "<Endpoint_URL>" -Headers @{ Authorization = "Bearer <YOUR_BEARER_TOKEN>"; "Content-Type" = "application/json" } -InFile "tool\outfit_recommendation_test_payload.json"
+#
+#    示例（假的，别照抄，仅格式参考）：
+#     curl.exe -Method POST -Uri "https://api.coze.com/v1/workflow/stream_run" -Headers @{ Authorization = "Bearer pat_abcdef123456"; "Content-Type" = "application/json" } -InFile "tool\outfit_recommendation_test_payload.json"
+#
+# 4）若提示「找不到文件」，多半是当前目录不是项目根。先执行：
+#     cd D:\02_AiCoding\FitGenie_B
+#    再执行第 3 步那一行。
+#
+# 5）成功时：终端会打印一大段 JSON。若你用了仓库里的假衣物 id，工作流会照样返回
+#    structure；有代码节点时检查 outfit.garment_ids 等字段。
+#    失败常见：
+#     - 401/403：Token 错、过期、或没授权该工作流。
+#     - 404：URL 错或没发布到 API。
+#     - 400：body 与 Coze 开始节点入参名不一致（本仓库约定为顶层 payload）。
+#
+# --- 三、用 CMD 的写法（二选一）---
+#  在项目根目录 CMD 中（把 URL 和 Token 换成你的）：
+#
+#  curl --location --request POST "https://<你的完整URL>" ^
+#    --header "Authorization: Bearer <YOUR_BEARER_TOKEN>" ^
+#    --header "Content-Type: application/json" ^
+#    --data-binary "@tool\outfit_recommendation_test_payload.json"
+#
+# --- 四、Postman 用户 ---
+#  Method: POST
+#  URL: 粘贴你的 Endpoint
+#  Headers: Authorization = Bearer <你的Token>；Content-Type = application/json
+#  Body 选 raw / JSON，把 outfit_recommendation_test_payload.json 整个文件内容粘进去
+#  （注意最外层是 { "payload": { ... } }，不要多包一层“data”除非你的工作流这样要求）
+#
+# =============================================================================
+# 预期：若工作流与文档一致，返回 JSON 里可解析出 ok、outfit；若带锁定衣物校验，
+# outfit.garment_ids 中应出现 11111111-1111-4111-8111-111111111101（测试上装 id）。
+# =============================================================================

@@ -17,7 +17,8 @@ class Garment {
     this.washStatus,
     this.color,
     this.material,
-    this.memberLabel,
+    this.memberLabels = const <String>[],
+    this.purchasedAt,
     this.imagePath,
     this.imagePathMaster,
     this.imagePathThumb,
@@ -41,7 +42,10 @@ class Garment {
   final String? washStatus;
   final String? color;
   final String? material;
-  final String? memberLabel;
+  /// 家庭成员展示名（不含「全部成员」筛选项）；可多选。
+  final List<String> memberLabels;
+  /// 购买日期；未单独记录时可与 [createdAt] 同日。
+  final DateTime? purchasedAt;
   /// 原图：bucket `garment-images` 内 Storage 路径（私有桶；通过签名 URL 加载）。
   final String? imagePath;
 
@@ -52,6 +56,15 @@ class Garment {
   final String? imagePathThumb;
 
   final DateTime? createdAt;
+
+  /// 兼容单选旧逻辑：取第一个；新数据请用 [memberLabels]。
+  String? get memberLabel {
+    if (memberLabels.isEmpty) {
+      return null;
+    }
+    final String f = memberLabels.first.trim();
+    return f.isEmpty ? null : f;
+  }
 
   /// 详情/编辑顶部大图：主图优先，否则原图（**不用**列表缩略）。
   String? get displayImagePath => imagePathMaster ?? imagePath;
@@ -79,7 +92,10 @@ class Garment {
       washStatus: json['wash_status'] as String?,
       color: json['color'] as String?,
       material: json['material'] as String?,
-      memberLabel: json['member_label'] as String?,
+      memberLabels: _memberLabelsFromJson(json),
+      purchasedAt: json['purchased_at'] != null
+          ? DateTime.tryParse(json['purchased_at'] as String)
+          : null,
       imagePath: json['image_path'] as String?,
       imagePathMaster: json['image_path_master'] as String?,
       imagePathThumb: json['image_path_thumb'] as String?,
@@ -87,6 +103,19 @@ class Garment {
           ? DateTime.tryParse(json['created_at'] as String)
           : null,
     );
+  }
+
+  static List<String> _memberLabelsFromJson(Map<String, dynamic> json) {
+    final List<String> fromArr = _stringList(json['member_labels']);
+    if (fromArr.isNotEmpty) {
+      return fromArr;
+    }
+    final String? old = json['member_label'] as String?;
+    final String t = old?.trim() ?? '';
+    if (t.isNotEmpty) {
+      return <String>[t];
+    }
+    return const <String>[];
   }
 
   static List<String> _stringList(dynamic value) {
@@ -120,7 +149,8 @@ class Garment {
       if (washStatus != null) 'wash_status': washStatus,
       if (color != null) 'color': color,
       if (material != null) 'material': material,
-      if (memberLabel != null) 'member_label': memberLabel,
+      'member_labels': memberLabels,
+      if (purchasedAt != null) 'purchased_at': purchasedAt!.toUtc().toIso8601String(),
       if (imagePath != null) 'image_path': imagePath,
       if (imagePathMaster != null) 'image_path_master': imagePathMaster,
       if (imagePathThumb != null) 'image_path_thumb': imagePathThumb,
@@ -143,7 +173,8 @@ class Garment {
       if (washStatus != null) 'wash_status': washStatus,
       if (color != null) 'color': color,
       if (material != null) 'material': material,
-      if (memberLabel != null) 'member_label': memberLabel,
+      'member_labels': memberLabels,
+      if (purchasedAt != null) 'purchased_at': purchasedAt!.toUtc().toIso8601String(),
       if (imagePath != null) 'image_path': imagePath,
       if (imagePathMaster != null) 'image_path_master': imagePathMaster,
       if (imagePathThumb != null) 'image_path_thumb': imagePathThumb,

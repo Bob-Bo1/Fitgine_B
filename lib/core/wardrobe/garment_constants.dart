@@ -8,6 +8,16 @@ const List<String> kGarmentCategories = <String>[
   '配饰',
 ];
 
+/// 与原型/选品类标题「上衣」等对齐（[kGarmentCategories] 键为库内品类）。
+const Map<String, String> kCategoryShortLabel = <String, String>{
+  '衣服': '上衣',
+  '裤子': '裤子',
+  '外套': '外套',
+  '鞋子': '鞋',
+  '包': '包',
+  '配饰': '配饰',
+};
+
 /// 与 [washStatusOptions] 第一项一致，表示可参与默认穿搭候选。
 const String kWearableWashStatus = '可直接穿着';
 

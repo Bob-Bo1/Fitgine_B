@@ -1,0 +1,121 @@
+{
+  "payload": {
+    "schema_version": 1,
+    "user_id": "00000000-0000-4000-8000-000000000001",
+    "scene": "通勤职场",
+    "slot_categories": ["包", "外套", "鞋", "衣服", "裤子"],
+    "filters": ["优先当季"],
+    "city": "杭州",
+    "outfit_date": "2026-04-23",
+    "scenes": ["今日推荐", "休闲出游", "通勤职场", "运动健身", "正式场合"],
+    "wardrobe": [
+      {
+        "id": "11111111-1111-4111-8111-111111111101",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "name": "白色牛津纺衬衫",
+        "category": "衣服",
+        "type_detail": "长袖翻领，商务休闲",
+        "garment_type_tags": ["衬衫"],
+        "key_attributes": ["长袖", "商务休闲"],
+        "member_labels": ["我"],
+        "wash_status": "可直接穿着",
+        "warmth": 0.45,
+        "seasons": ["春", "秋"],
+        "styles": ["商务", "简洁"],
+        "color": "白",
+        "purchased_at": "2025-10-15T00:00:00.000Z"
+      },
+      {
+        "id": "11111111-1111-4111-8111-111111111102",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "name": "原色直筒牛仔裤",
+        "category": "裤子",
+        "type_detail": "中腰直筒",
+        "garment_type_tags": ["牛仔裤"],
+        "key_attributes": ["直筒"],
+        "member_labels": ["我"],
+        "wash_status": "可直接穿着",
+        "warmth": 0.5,
+        "seasons": ["春", "夏", "秋", "冬"],
+        "styles": ["休闲"],
+        "color": "靛蓝",
+        "purchased_at": "2025-08-20T00:00:00.000Z"
+      },
+      {
+        "id": "11111111-1111-4111-8111-111111111103",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "name": "白色休闲鞋",
+        "category": "鞋",
+        "type_detail": "低帮",
+        "garment_type_tags": ["休闲鞋", "皮面"],
+        "key_attributes": ["低帮"],
+        "member_labels": ["我"],
+        "wash_status": "可直接穿着",
+        "seasons": ["春", "夏", "秋"],
+        "styles": ["运动休闲"],
+        "color": "白",
+        "purchased_at": "2025-11-01T00:00:00.000Z"
+      },
+      {
+        "id": "11111111-1111-4111-8111-111111111104",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "name": "藏青针织开衫",
+        "category": "外套",
+        "type_detail": "V领细针织",
+        "garment_type_tags": ["针织开衫", "薄外套"],
+        "key_attributes": ["长袖"],
+        "member_labels": ["我"],
+        "wash_status": "可直接穿着",
+        "warmth": 0.55,
+        "seasons": ["春", "秋"],
+        "styles": ["商务", "层叠"],
+        "color": "藏青",
+        "purchased_at": "2024-12-10T00:00:00.000Z"
+      },
+      {
+        "id": "11111111-1111-4111-8111-111111111105",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "name": "棕色托特包",
+        "category": "包",
+        "type_detail": "单肩/手提",
+        "garment_type_tags": ["托特包"],
+        "key_attributes": ["大容量"],
+        "member_labels": ["我"],
+        "wash_status": "可直接穿着",
+        "styles": ["通勤"],
+        "color": "棕",
+        "purchased_at": "2025-03-01T00:00:00.000Z"
+      }
+    ],
+    "user_profile": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "display_name": "测试用户",
+      "height_cm": "172",
+      "weight_kg": "68",
+      "edit_permission": "家庭内可互相编辑成员信息与衣物"
+    },
+    "weather_detail": {
+      "location_label": "杭州市区",
+      "current_temp_c": 18,
+      "condition_text": "晴转多云",
+      "condition_emoji": "⛅",
+      "humidity_percent": 55,
+      "wind_text": "微风",
+      "temperature_for_ai": 18,
+      "weather_summary_for_ai": "18℃ 晴转多云",
+      "insight_text": "早晚温差可备薄外套。",
+      "daily": [
+        { "day_label": "今天", "icon_emoji": "⛅", "temp_range_text": "12～20℃" },
+        { "day_label": "明天", "icon_emoji": "🌤", "temp_range_text": "13～22℃" }
+      ]
+    },
+    "recommendation_inputs": {
+      "scene": "通勤职场",
+      "weather": "18℃ 晴转多云",
+      "temperature": 18
+    },
+    "locked_garment_ids_by_category": {
+      "衣服": ["11111111-1111-4111-8111-111111111101"]
+    }
+  }
+}

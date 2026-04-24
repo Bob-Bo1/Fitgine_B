@@ -4,6 +4,18 @@
 
 > **「一件穿搭」**指输出 **一套** 方案（含若干 `garment_id`），不强制多套；若产品要「一次出 3 套」只需在出参中把 `outfit` 改为数组 `outfits`（见 §5 扩展说明）。
 
+### 版本与变更记录（v2026-01，相对此前文档/旧工作流）
+
+| 项目 | 旧版（此前文档为主） | v2026-01（当前约定） |
+|------|----------------------|----------------------|
+| 衣物归属 | `member_label: string` 单人 | **`member_labels: string[]`** 多选；兼容少量旧 JSON 仍带 `member_label`（见 §2） |
+| 类型/属性主展示 | 偏 `type_detail`、`category` | **`garment_type_tags[]`、`key_attributes[]`** 与识别/衣帽库一致，搭配说明优先引用 |
+| 购买时间 | 未写 | `purchased_at` 可选出现在 `wardrobe[]` 中（ISO8601）；工作流**仅辅助**，非必填 |
+| Coze 侧改造说明 | 无独立编程提示词 | 新增 **[coze_outfit_recommendation_workflow_programming_prompt.md](coze_outfit_recommendation_workflow_programming_prompt.md)**：可整段复制给 Coze「编程」智能体，含**入参/出参类型表**与**与旧版差异** |
+| 用户强制入套 | 未写 | `payload.locked_garment_ids_by_category`（**选传**）：按品类列出**必须**出现在本套 `garment_ids` 中的 `id`；大模型 + 代码校验**必须**遵守（见 §1.3、§3） |
+
+**给 Coze 编程智能体的一键提示词**：见 [coze_outfit_recommendation_workflow_programming_prompt.md](coze_outfit_recommendation_workflow_programming_prompt.md) 中「可直接复制的主提示词」代码块。
+
 ---
 
 ## 1. 入参应传什么（给工作流起点的参数）
@@ -38,9 +50,10 @@
 
 | 参数名 | 类型 | 含义 |
 |--------|------|------|
-| `target_member_label` | string? | 为家庭中某一「标签」选衣时，与 `garments.member_label` 过滤一致 |
+| `target_member_label` | string? | 为家庭中某一成员名选衣时：**命中规则**为「该衣 `member_labels` 中含此名字符串」；无 `member_labels` 时可回退看兼容字段 `member_label`（与 App `filterGarmentsByMemberLabel` 一致） |
 | `filters` | string[]? | 如 `优先当季` / 风格偏置等（与现 UI mock 可逐步对齐） |
 | `locale` | string? | 如 `zh-Hans`；输出语言 |
+| `locked_garment_ids_by_category` | object? | 当 App 侧「**强制将某件衣纳入本套**」时传入。键为品类（`衣服` / `裤子` / `外套` / `鞋` / `包` 之一），值为该槽要**锁定**的 `garment_id` 字符串数组（可多件）。**规则**：大模型输出中**每一个**锁定 id 必须出现在 `outfit.garment_ids` 中，且若有 `outfit.by_slot` 时应对应到该品类；代码节点在校验「id ∈ `wardrobe`」之后，**再**校验**全部锁定 id 已入列**，否则 `ok: false` 或合并 `warnings`（与 [编程提示词](coze_outfit_recommendation_workflow_programming_prompt.md) 中约定一致） |
 
 ---
 
@@ -53,16 +66,19 @@
 | **A. 由 App 传 `wardrobe`（推荐）** | 客户端用用户 JWT 查 `garments`，序列化成 JSON 放入工作流入参 | 不调 Coze 不暴露 `anon key` 给「服务端节点」的滥用面；**RLS 与 App 一致** | 体量大时需截断列（可去掉 `image_path` 等或只传 `id+品类+关键属性`） |
 | **B. 工作流内 HTTP 查 Supabase** | Coze 用「只读」`anon key` + 在 URL 中 `user_id=eq.xxx` | 入参小 | 需保证 **永远带 `user_id` 过滤**；**家庭共享**下列出多人衣物时，以 App 能读到的行集为准，通常仍由 A 更省心 |
 
-**推荐传给模型的单条「衣物」最简子集**（在 `wardrobe` 数组里，字段名与 DB 一致便于调试）：
+**推荐传给模型的单条「衣物」字段**（在 `wardrobe` 数组里，字段名与 DB / `Garment.toJson()` 一致；App 通过 `OutfitRecommendationPayload` 序列化并**去掉**各 `image_path*`）：
 
-- 必选：`id`, `name`, `category`, `type_detail`, `warmth`, `seasons`, `styles`, `wash_status`, `color`, `material`, `member_label`
-- 可选：尺码、穿着频率
-- 一般 **不传** 长 `image_path`；若出图/展示可传 `id` 由回 App 再换签名 URL
+- **必选索引键**：`id`, `name`, `category`
+- **类型与属性（优先于仅看 `type_detail`）**：`garment_type_tags`（`string[]`）、`key_attributes`（`string[]`）；`type_detail` 仍可出现作长句/兼容
+- **归属**：`member_labels`（`string[]`）；兼容旧数据可仍带 **`member_label`（string，可选）**，逻辑上等价于单人时的一个名字
+- **其它常用**：`warmth`, `seasons`, `styles`, `wash_status`, `color`, `material`, `size_label`, `frequency`
+- **选读**：`purchased_at`（`string` ISO8601，可空）
+- 一般 **不传** 长 `image_path`；展示用 `id` 回 App 再签 URL
 
 **过滤规则**（建议 App 侧先做，减少无效 token）：
 
 - 仅 `wash_status` 为**可穿**态（如 `可直接穿着`）的衣物参与（与 `Garment.isWearable` 一致）；
-- 若指定 `target_member_label`，可再按 `member_label` 或归属过滤。
+- 若指定 `target_member_label`，再按 **`member_labels` 是否包含该名**（或兼容 `member_label`）过滤。
 
 ---
 
@@ -91,14 +107,17 @@ flowchart LR
    - **系统/用户 Prompt** 要写明：  
      - 只能从给定的 `wardrobe` 的 **`id` 集合** 中选，**禁止**编造 id；  
      - 本套需覆盖的品类由 `slot_categories` 或默认「衣服+裤子+鞋（+ 低温时外套）」；  
-     - 结合 `scene`、`weather`、`temperature`、`user_profile` 写清理由。  
+     - 若 `payload.locked_garment_ids_by_category` **有内容**：**每一个**列出的 `id` **必须**选入本套，并在有 `by_slot` 时落在**对应品类**；未锁定部分照常搭配。  
+     - 结合 `scene`、`weather`、`temperature`、`user_profile` 写清理由，并**尽量引用**单品的 `garment_type_tags` / `key_attributes`；归属参考 `member_labels`（及兼容的 `member_label`）。  
    - 输出： **严格 JSON**（见 §4），不要 markdown 包装。
 
-4. **校验节点（强建议）**  
+4. **校验节点（强建议，生产环境视为必备）**  
    用 **代码** 或「结果解析」做：  
    - 所有 `garment_id` 必须在本次 `wardrobe` 的 `id` 列表内；  
    - 同一件衣不可重复；  
-   - 缺槽位时返回 `error` 或 `warnings` 而不是乱填。
+   - **自 `payload.locked_garment_ids_by_category` 展平出的全部锁定 `id` 均须出现在** `outfit.garment_ids`（及与 `wardrobe[i].category` / `by_slot` 不冲突——实现细节见编程提示词）；  
+   - 缺槽位时返回 `error` 或 `warnings` 而不是乱填。  
+   - **可编程化清单**：见 [coze_outfit_recommendation_workflow_programming_prompt.md](coze_outfit_recommendation_workflow_programming_prompt.md)（供 Coze 内「编程」智能体生成**完整**校验脚本）。
 
 5. **（可选）落库**  
    若要把本次推荐写入 `outfit_history`：需扩展表或新表以存 `garment_ids`（**当前** `outfit_history` 无衣物 id 列，见 `llm_input_inventory`）。MVP 可 **仅回传 JSON，由 App 保存**。
@@ -141,8 +160,8 @@ flowchart LR
 }
 ```
 
-- **`garment_ids`**：一维列表，**必须全部来自入参 `wardrobe`**。  
-- **`by_slot`**：可选但利于 UI 摆槽位；键名与 `kGarmentCategories` 五类一致（`衣服/裤子/外套/鞋/包`）。无外套时 `null` 或缺键均可，但需在约定里写死。  
+- **`garment_ids`**：一维列表，**必须全部来自入参 `wardrobe`**。若入参含 **`locked_garment_ids_by_category`**，其内列出的**每一个** `id` 也**必须**出现在本列表中。  
+- **`by_slot`**：可选但利于 UI 摆槽位；键名与 `kGarmentCategories` 五类一致（`衣服/裤子/外套/鞋/包`）。无外套时 `null` 或缺键均可，但需在约定里写死。有锁定时，对应槽位应**优先**放锁定 id。  
 - **失败**时：`"ok": false`，`"error": "人可读原因"`（如：候选中没有外套且温度＜10℃）。
 
 ### 4.2 与 App 的衔接
@@ -167,6 +186,7 @@ flowchart LR
 | 槽位 | `OutfitSlotStore` |
 | 用户档案 | `ProfileRepository.fetchCurrentProfile()` |
 | 库存 JSON | 对 `Garment` 列表 `toJson()` 后去掉不需要的图路径字段可减小体积 |
+| Coze 改造用提示词（入参/出参类型 + 与旧版差异） | [coze_outfit_recommendation_workflow_programming_prompt.md](coze_outfit_recommendation_workflow_programming_prompt.md) |
 
 ---
 
@@ -237,10 +257,14 @@ flowchart LR
         "name": "休闲衬衫",
         "category": "衣服",
         "type_detail": "…",
-        "warmth": 2,
+        "garment_type_tags": ["衬衫"],
+        "key_attributes": ["长袖"],
+        "member_labels": ["我"],
+        "warmth": 0.6,
         "seasons": ["春", "秋"],
         "styles": ["商务"],
-        "wash_status": "可直接穿着"
+        "wash_status": "可直接穿着",
+        "purchased_at": "2025-12-01T00:00:00.000Z"
       }
     ],
     "city": "杭州",
@@ -259,10 +283,15 @@ flowchart LR
       "scene": "通勤职场",
       "weather": "18℃ 晴",
       "temperature": 18
+    },
+    "locked_garment_ids_by_category": {
+      "衣服": ["<锁定上装的 uuid>"]
     }
   }
 }
 ```
+
+- `locked_garment_ids_by_category`：**选传**；无「强制入套」时不发或发 `{}`。上例表示该上装**必须**出现在本套 `outfit.garment_ids` 中（并在 `by_slot.衣服` 中对应，若生成了 `by_slot`）。
 
 **Coze 工作流开始节点**：建一个**对象**类型变量，名称 **`payload`**，绑定到 HTTP 体 `payload` 整段，供后续大模型节点用 `{{payload.wardrobe}}` 等。
 

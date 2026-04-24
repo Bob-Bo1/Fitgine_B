@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tdesign_flutter/tdesign_flutter.dart';
@@ -22,9 +24,13 @@ import '../../data/repositories/profile_repository.dart';
 import '../../shared/mock/mock_data.dart';
 import '../../shared/widgets/fitgenie_ui.dart';
 import '../../shared/widgets/garment_signed_image.dart';
+import 'outfit_route_args.dart';
+import 'outfit_wardrobe_filter.dart';
 
 class MatchingCreatePage extends StatefulWidget {
-  const MatchingCreatePage({super.key});
+  const MatchingCreatePage({super.key, this.routeArgs});
+
+  final MatchingCreateRouteArgs? routeArgs;
 
   @override
   State<MatchingCreatePage> createState() => _MatchingCreatePageState();
@@ -32,8 +38,9 @@ class MatchingCreatePage extends StatefulWidget {
 
 class _MatchingCreatePageState extends State<MatchingCreatePage> {
   String _scene = matchingScenes.first;
-  final Set<String> _selectedFilters = <String>{'优先当季'};
+  final Set<String> _selectedFilters = <String>{};
   late String _reason = outfitSceneCopy[_scene]!.reason;
+  OutfitGenerateSnapshot? _outfitInputSnapshot;
 
   /// 优先使用衣橱首页最近一次成功的 [WeatherSnapshot]；否则用场景 mock。
   String get _weatherDisplayLine {
@@ -55,13 +62,29 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
   @override
   void initState() {
     super.initState();
-    _loadOutfitSlots();
+    final OutfitGenerateSnapshot? snap = widget.routeArgs?.fromOutfitInput;
+    if (snap != null) {
+      _outfitInputSnapshot = snap;
+      _scene = snap.primaryScene;
+      _reason = snap.reason;
+      _recommendedGarments = List<Garment>.from(snap.recommendedGarments);
+      _outfitSlots = Set<String>.from(snap.slotCategories);
+      _selectedFilters
+        ..clear()
+        ..addAll(snap.filterLabels);
+    } else {
+      _reason = outfitSceneCopy[_scene]!.reason;
+      unawaited(_loadOutfitSlots());
+    }
     if (SupabaseCredentials.isConfigured) {
-      _loadOutfitHistory();
+      unawaited(_loadOutfitHistory());
     }
   }
 
   Future<void> _loadOutfitSlots() async {
+    if (_outfitInputSnapshot != null) {
+      return;
+    }
     final Set<String> s = await _outfitSlotStore.getSlots();
     if (mounted) {
       setState(() => _outfitSlots = s);
@@ -112,31 +135,40 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            SelectableTagRow(
-              labels: matchingScenes,
-              selectedLabel: _scene,
-              onSelect: (String value) {
-                setState(() {
-                  _scene = value;
-                  _reason = outfitSceneCopy[value]!.reason;
-                  _recommendedGarments = <Garment>[];
-                });
-                showFitGenieToast(context, '已切换到$value');
-              },
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                _outfitSlots.isEmpty
-                    ? '本次组合包含：未选择'
-                    : '本次组合包含：${kGarmentCategories.where(_outfitSlots.contains).join('、')}',
-                style: const TextStyle(fontSize: 13, color: AppTheme.gray7),
+            if (_outfitInputSnapshot == null) ...<Widget>[
+              SelectableTagRow(
+                labels: matchingScenes,
+                selectedLabel: _scene,
+                onSelect: (String value) {
+                  setState(() {
+                    _scene = value;
+                    _reason = outfitSceneCopy[value]!.reason;
+                    _recommendedGarments = <Garment>[];
+                  });
+                  showFitGenieToast(context, '已切换到$value');
+                },
               ),
-            ),
-            const SizedBox(height: 12),
-            _buildFilterBar(),
-            const SizedBox(height: 12),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _outfitSlots.isEmpty
+                      ? '本次组合包含：未选择'
+                      : '本次组合包含：${kGarmentCategories.where(_outfitSlots.contains).join('、')}',
+                  style: const TextStyle(fontSize: 13, color: AppTheme.gray7),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildFilterBar(),
+              const SizedBox(height: 12),
+            ] else ...<Widget>[
+              Text(
+                '本次场景候选项：${_outfitInputSnapshot!.allScenes.join('、')}\n'
+                '本套槽位：${_outfitInputSnapshot!.slotCategories.join('、')}',
+                style: const TextStyle(fontSize: 13, color: AppTheme.gray7, height: 1.4),
+              ),
+              const SizedBox(height: 12),
+            ],
             _buildOutfitCard(),
             const SizedBox(height: 16),
             _buildActionButtons(),
@@ -618,6 +650,19 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
       return;
     }
 
+    final OutfitGenerateSnapshot? snap = _outfitInputSnapshot;
+    final List<Garment> wardrobeForRun = snap == null
+        ? wearable
+        : filterGarmentsByMemberLabel(wearable, snap.memberLabel);
+    if (wardrobeForRun.isEmpty) {
+      showFitGenieToast(
+        context,
+        '当前成员下没有可穿衣物，或衣橱为空',
+        success: false,
+      );
+      return;
+    }
+
     await runWithBlockingLoading(
       context,
       '正在请求穿搭推荐…',
@@ -630,10 +675,21 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
           scene: _scene,
           slotCategories: _outfitSlots,
           filterLabels: _selectedFilters,
-          wardrobe: wearable,
+          wardrobe: wardrobeForRun,
           profile: profile,
           weather: w,
           city: city,
+          scenes: snap == null
+              ? null
+              : (snap.allScenes.isNotEmpty
+                  ? snap.allScenes
+                  : <String>[_scene]),
+          outfitDate: snap?.outfitDate,
+          lockedGarmentIdsByCategory: snap == null
+              ? null
+              : (snap.lockedGarmentIdsByCategory.isEmpty
+                  ? null
+                  : snap.lockedGarmentIdsByCategory),
         );
         final CozeOutfitRecommendationService svc =
             CozeOutfitRecommendationService();

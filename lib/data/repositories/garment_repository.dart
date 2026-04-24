@@ -11,7 +11,7 @@ const String kGarmentImageBucket = 'garment-images';
 
 /// 列表页仅需展示与排序字段，减小 PostgREST 响应体。
 const String kGarmentListSelectColumns =
-    'id, user_id, name, category, image_path, image_path_master, image_path_thumb, created_at';
+    'id, user_id, name, category, garment_type_tags, key_attributes, member_labels, image_path, image_path_master, image_path_thumb, created_at, purchased_at';
 
 class _CachedSignedUrl {
   _CachedSignedUrl(this.url, this.validUntil);
@@ -86,7 +86,8 @@ class GarmentRepository {
     String? washStatus,
     String? color,
     String? material,
-    String? memberLabel,
+    List<String> memberLabels = const <String>[],
+    DateTime? purchasedAt,
     String? imagePath,
   }) async {
     final SupabaseClient? c = _client;
@@ -114,7 +115,8 @@ class GarmentRepository {
         washStatus: washStatus,
         color: color,
         material: material,
-        memberLabel: memberLabel,
+        memberLabels: memberLabels,
+        purchasedAt: purchasedAt,
         imagePath: imagePath,
       ).toInsertJson(),
     };
@@ -139,7 +141,8 @@ class GarmentRepository {
     String? washStatus,
     String? color,
     String? material,
-    String? memberLabel,
+    List<String> memberLabels = const <String>[],
+    DateTime? purchasedAt,
   }) async {
     final SupabaseClient? c = _client;
     if (c == null) {
@@ -162,7 +165,8 @@ class GarmentRepository {
       'wash_status': washStatus,
       'color': color,
       'material': material,
-      'member_label': memberLabel,
+      'member_labels': memberLabels,
+      'purchased_at': purchasedAt?.toUtc().toIso8601String(),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
     patch.removeWhere((String _, dynamic v) => v == null);
