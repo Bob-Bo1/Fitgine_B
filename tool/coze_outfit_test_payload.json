@@ -2,7 +2,7 @@
   "payload": {
     "schema_version": 1,
     "user_id": "test-user-curl",
-    "scene": "通勤职场",
+    "scene": "通勤",
     "slot_categories": ["衣服", "裤子", "外套"],
     "filters": ["优先当季", "避免重复"],
     "wardrobe": [
@@ -54,7 +54,7 @@
       "wind_text": "东南风3级"
     },
     "recommendation_inputs": {
-      "scene": "通勤职场",
+      "scene": "通勤",
       "weather": "春季多云，气温20度，适宜出行",
       "temperature": 20
     }

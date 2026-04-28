@@ -38,8 +38,16 @@ class _PostLoginFlowState extends State<PostLoginFlow> {
     }
   }
 
-  /// 先读本地 [PostLoginPrefs] 立刻出界面，再从 Supabase 补齐 prefs 后可能改阶段，避免冷启动长白屏。
+  /// 未配置 Supabase 时只读本地并立刻展示；已配置时先 [applyCloudStateToLocalPostLoginPrefs] 再出界面，
+  /// 让换机/清数据后从云端写回 [PostLoginPrefs] 的账号 **不会** 先闪「创建家庭」再跳转。
   Future<void> _loadLocalThenBackgroundCloud() async {
+    if (SupabaseCredentials.isConfigured) {
+      try {
+        await applyCloudStateToLocalPostLoginPrefs();
+      } catch (_) {
+        // 离线等失败时退回下方仅本地 prefs
+      }
+    }
     final bool ob = await PostLoginPrefs.isFamilyOnboardingCompleted();
     final bool prof = await PostLoginPrefs.isMemberProfileCompleted();
     if (!mounted) {
@@ -48,28 +56,6 @@ class _PostLoginFlowState extends State<PostLoginFlow> {
     setState(() {
       _setStageFromLocalPrefs(ob, prof);
       _loading = false;
-    });
-    if (SupabaseCredentials.isConfigured) {
-      unawaited(_applyCloudAndReconcile());
-    }
-  }
-
-  Future<void> _applyCloudAndReconcile() async {
-    try {
-      await applyCloudStateToLocalPostLoginPrefs();
-    } catch (_) {
-      // 已由 [applyCloudStateToLocalPostLoginPrefs] 内部 try/catch，此处兜底
-    }
-    if (!mounted) {
-      return;
-    }
-    final bool ob = await PostLoginPrefs.isFamilyOnboardingCompleted();
-    final bool prof = await PostLoginPrefs.isMemberProfileCompleted();
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _setStageFromLocalPrefs(ob, prof);
     });
   }
 

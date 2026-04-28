@@ -27,11 +27,23 @@ class AppProfile {
       updatedAt: json['updated_at'] != null
           ? DateTime.tryParse(json['updated_at'] as String)
           : null,
-      heightCm: json['height_cm'] as String?,
-      weightKg: json['weight_kg'] as String?,
+      heightCm: _optionalStringField(json['height_cm']),
+      weightKg: _optionalStringField(json['weight_kg']),
       editPermission: json['edit_permission'] as String?,
       avatarEmoji: json['avatar_emoji'] as String?,
       avatarPath: json['avatar_path'] as String?,
     );
+  }
+
+  static String? _optionalStringField(dynamic v) {
+    if (v == null) {
+      return null;
+    }
+    if (v is String) {
+      final String t = v.trim();
+      return t.isEmpty ? null : t;
+    }
+    final String t = v.toString().trim();
+    return t.isEmpty ? null : t;
   }
 }

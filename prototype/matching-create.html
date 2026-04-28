@@ -530,11 +530,11 @@
 
       <!-- 场景标签 -->
       <div class="scene-tabs">
-        <div class="scene-tab active">今日推荐</div>
-        <div class="scene-tab">通勤职场</div>
-        <div class="scene-tab">休闲出游</div>
-        <div class="scene-tab">运动健身</div>
-        <div class="scene-tab">正式场合</div>
+        <div class="scene-tab active">居家</div>
+        <div class="scene-tab">运动</div>
+        <div class="scene-tab">正式</div>
+        <div class="scene-tab">通勤</div>
+        <div class="scene-tab">休闲</div>
       </div>
 
       <!-- 筛选条件 -->
@@ -699,25 +699,25 @@
     const weatherText = document.querySelector('.weather-match-text');
 
     const sceneCopy = {
-      '今日推荐': {
-        reason: '系统综合 18°C 晴天、库存使用频率与爸爸的简约偏好，推荐轻通勤叠穿组合，兼顾办公室空调与早晚温差。',
-        weather: '适配天气：15°C - 22°C · 晴朗微风'
+      '居家': {
+        reason: '居家场景以舒适、易活动为主，推荐柔软上衣与卫裤/家居裤等组合，避免过紧或难打理单品。',
+        weather: '适配天气：18°C - 26°C · 室内为主'
       },
-      '通勤职场': {
-        reason: '切换到通勤场景后，优先推荐风衣、西裤与皮鞋，保证正式感并避免重复使用本周已穿搭配。',
-        weather: '适配天气：16°C - 21°C · 通勤/室内空调环境'
+      '运动': {
+        reason: '运动场景优先透气与便于更换，建议轻薄上装搭配运动下装，减少厚重层叠与配饰。',
+        weather: '适配天气：16°C - 28°C · 室外或健身房'
       },
-      '休闲出游': {
-        reason: '休闲出游模式会降低正式度，保留舒适度更高的 T 恤、牛仔裤和轻薄外套组合。',
-        weather: '适配天气：17°C - 24°C · 周末轻户外'
+      '正式': {
+        reason: '正式场景提高商务/礼仪权重，优先推荐衬衫、西裤/西装与简约鞋履，整体稳重不花哨。',
+        weather: '适配天气：15°C - 22°C · 会议 / 重要会面'
       },
-      '运动健身': {
-        reason: '运动场景优先透气和便捷更换，建议轻薄上衣搭配运动长裤，减少厚重层叠。',
-        weather: '适配天气：18°C - 23°C · 室外慢跑'
+      '通勤': {
+        reason: '通勤场景兼顾办公得体与一天活动量，可叠穿薄外套、衬衫与休闲西裤/皮鞋，注意温差。',
+        weather: '适配天气：14°C - 24°C · 上下班途中与室内空调'
       },
-      '正式场合': {
-        reason: '正式场合提高商务权重，优先选择衬衫、西裤和风衣，整体更稳重。',
-        weather: '适配天气：15°C - 20°C · 室内会议/晚宴'
+      '休闲': {
+        reason: '休闲场景正式度适中，适合 T 恤、卫衣、牛仔裤与轻薄外套等组合，兼顾舒适与外出观感。',
+        weather: '适配天气：16°C - 26°C · 周末 / 社交 / 轻户外'
       }
     };
 

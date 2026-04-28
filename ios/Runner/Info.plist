@@ -63,6 +63,8 @@
 	<string>用于拍摄衣物照片并上传到衣橱</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>用于从相册选择衣物照片并上传</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>用于将虚拟试穿生成图保存到相册</string>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

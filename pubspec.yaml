@@ -46,6 +46,7 @@ dependencies:
   shared_preferences: ^2.5.5
   image: ^4.8.0
   package_info_plus: ^8.1.2
+  gal: ^2.3.0
 
 dev_dependencies:
   flutter_test:

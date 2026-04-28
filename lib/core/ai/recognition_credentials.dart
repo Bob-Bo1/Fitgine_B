@@ -27,7 +27,7 @@ import 'recognition_runtime_cache.dart';
 ///   "color": "白",
 ///   "material": "棉",
 ///   "seasons": ["夏"],
-///   "styles": ["简约"],
+///   "styles": ["休闲"],
 ///   "warmth": 0.55,
 ///   "size_label": "L",
 ///   "frequency": "高频",

@@ -261,26 +261,27 @@ const List<OutfitHistoryItem> outfitHistory = <OutfitHistoryItem>[
   ),
 ];
 
+/// 智能穿搭可选场景，与添加衣物「风格」`addStyles` 五项一致。
 const Map<String, OutfitSceneCopy> outfitSceneCopy = <String, OutfitSceneCopy>{
-  '今日推荐': OutfitSceneCopy(
-    reason: '系统综合 18°C 晴天、库存使用频率与爸爸的简约偏好，推荐轻通勤叠穿组合，兼顾办公室空调与早晚温差。',
-    weather: '适配天气：15°C - 22°C · 晴朗微风',
+  '居家': OutfitSceneCopy(
+    reason: '居家场景以舒适、易活动为主，推荐柔软上衣与卫裤/家居裤等组合，避免过紧或难打理单品。',
+    weather: '适配天气：18°C - 26°C · 室内为主',
   ),
-  '通勤职场': OutfitSceneCopy(
-    reason: '切换到通勤场景后，优先推荐风衣、西裤与皮鞋，保证正式感并避免重复使用本周已穿搭配。',
-    weather: '适配天气：16°C - 21°C · 通勤 / 室内空调环境',
+  '运动': OutfitSceneCopy(
+    reason: '运动场景优先透气与便于更换，建议轻薄上装搭配运动下装，减少厚重层叠与配饰。',
+    weather: '适配天气：16°C - 28°C · 室外或健身房',
   ),
-  '休闲出游': OutfitSceneCopy(
-    reason: '休闲出游模式会降低正式度，保留舒适度更高的 T 恤、牛仔裤和轻薄外套组合。',
-    weather: '适配天气：17°C - 24°C · 周末轻户外',
+  '正式': OutfitSceneCopy(
+    reason: '正式场景提高商务/礼仪权重，优先推荐衬衫、西裤/西装与简约鞋履，整体稳重不花哨。',
+    weather: '适配天气：15°C - 22°C · 会议 / 重要会面',
   ),
-  '运动健身': OutfitSceneCopy(
-    reason: '运动场景优先透气和便捷更换，建议轻薄上衣搭配运动长裤，减少厚重层叠。',
-    weather: '适配天气：18°C - 23°C · 室外慢跑',
+  '通勤': OutfitSceneCopy(
+    reason: '通勤场景兼顾办公得体与一天活动量，可叠穿薄外套、衬衫与休闲西裤/皮鞋，注意温差。',
+    weather: '适配天气：14°C - 24°C · 上下班途中与室内空调',
   ),
-  '正式场合': OutfitSceneCopy(
-    reason: '正式场合提高商务权重，优先选择衬衫、西裤和风衣，整体更稳重。',
-    weather: '适配天气：15°C - 20°C · 室内会议 / 晚宴',
+  '休闲': OutfitSceneCopy(
+    reason: '休闲场景正式度适中，适合 T 恤、卫衣、牛仔裤与轻薄外套等组合，兼顾舒适与外出观感。',
+    weather: '适配天气：16°C - 26°C · 周末 / 社交 / 轻户外',
   ),
 };
 
@@ -384,7 +385,17 @@ const List<BarPoint> weeklyBarPoints = <BarPoint>[
 const List<String> tryOnOutfits = <String>['👔', '👕', '🧥', '🥼'];
 const List<String> addPhotoPlaceholders = <String>['👔', '👕', '🧥'];
 const List<String> addSeasons = <String>['春季', '夏季', '秋季', '冬季'];
-const List<String> addStyles = <String>['简约', '商务', '休闲', '复古', '运动'];
+/// 添加/编辑衣物页「风格」候选项（与 Supabase `garments.styles` 存同一套文案）。
+const List<String> addStyles = <String>['居家', '运动', '正式', '通勤', '休闲'];
+
+/// 旧版添加页风格 -> 新版 [addStyles]，用于编辑旧数据与识别结果预填。
+const Map<String, String> kLegacyGarmentStyleToNew = <String, String>{
+  '简约': '休闲',
+  '商务': '正式',
+  '复古': '休闲',
+  '运动': '运动',
+  '休闲': '休闲',
+};
 const List<String> frequencyOptions = <String>['高频', '中频', '低频'];
 const List<String> washStatusOptions = <String>['可直接穿着', '待清洗', '送洗中'];
 const List<String> memberOptions = <String>['全部成员', '爸爸', '妈妈', '女儿'];
@@ -397,18 +408,18 @@ const List<String> homeFilterOptions = <String>[
   '运动',
 ];
 const List<String> homeScenes = <String>[
-  '今日穿搭',
-  '上班通勤',
-  '周末出游',
-  '运动健身',
-  '正式场合',
+  '居家',
+  '运动',
+  '正式',
+  '通勤',
+  '休闲',
 ];
 const List<String> matchingScenes = <String>[
-  '今日推荐',
-  '通勤职场',
-  '休闲出游',
-  '运动健身',
-  '正式场合',
+  '居家',
+  '运动',
+  '正式',
+  '通勤',
+  '休闲',
 ];
 const List<String> matchingFilterOptions = <String>[
   '优先当季',

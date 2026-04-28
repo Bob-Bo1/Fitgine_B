@@ -19,7 +19,7 @@ class GarmentSignedImage extends StatefulWidget {
     this.fit = BoxFit.cover,
     this.alignment = Alignment.center,
     this.borderRadius,
-    /// 列表缩略等场景建议 300–500，减少解码像素与内存占用。
+    /// 列表缩略等场景建议约 300–600（依网格与 DPR 调整），减少解码像素与内存占用。
     this.memCacheWidth,
     /// 详情小预览可设 [FilterQuality.low]；全屏查看用 [FilterQuality.high]。
     this.filterQuality = FilterQuality.medium,
@@ -70,6 +70,8 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
     }
   }
 
+  static const Duration _kReprocessTimeout = Duration(seconds: 25);
+
   Future<void> _loadReprocess(String storageKey) async {
     final String? u = _url;
     if (u == null || u.isEmpty) {
@@ -88,13 +90,15 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       return;
     }
     try {
-      final file = await FitgenieImageCache.manager.getSingleFile(u);
+      final file = await FitgenieImageCache.manager
+          .getSingleFile(u, key: _diskCacheKeyForPath(storageKey))
+          .timeout(_kReprocessTimeout);
       final Uint8List raw = await file.readAsBytes();
       if (!mounted || widget.imagePath?.trim() != storageKey) {
         return;
       }
-      final Uint8List out =
-          await compute(reprocessListDisplayThumbBytes, raw);
+      final Uint8List out = await compute(reprocessListDisplayThumbBytes, raw)
+          .timeout(_kReprocessTimeout);
       if (!mounted || widget.imagePath?.trim() != storageKey) {
         return;
       }
@@ -103,6 +107,14 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
         _reprocessed = out;
         _reprocessFailed = false;
       });
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          if (widget.imagePath?.trim() == storageKey) {
+            _reprocessFailed = true;
+          }
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -157,14 +169,24 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
     }
   }
 
+  static String _diskCacheKeyForPath(String storagePath) {
+    return FitgenieImageCache.cacheKeyGarmentImagePath(storagePath);
+  }
+
   Widget _buildNetworkImage() {
+    final String? p = widget.imagePath?.trim();
+    final String? cacheKey =
+        (p != null && p.isNotEmpty) ? _diskCacheKeyForPath(p) : null;
     final int? w = widget.memCacheWidth;
-    final int? diskW = w;
+    // contentTrim 重处理失败时：仅保留内存侧 decode 尺寸，不强制二次磁盘重采样，避免部分机型/版本卡在占位转圈。
+    final bool setDisk = !widget.contentTrim || !_reprocessFailed;
+    final int? diskW = w != null && setDisk ? w : null;
     final int? diskH = w == null
         ? null
-        : (w * 1.15).round();
+        : (setDisk ? (w * 1.15).round() : null);
     return CachedNetworkImage(
       imageUrl: _url!,
+      cacheKey: cacheKey,
       width: widget.layoutWidth,
       fit: widget.fit,
       alignment: widget.alignment,

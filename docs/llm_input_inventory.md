@@ -170,11 +170,12 @@
 
 ### 5.1 `public.outfit_history`（`OutfitHistoryRow`）
 
-`001_initial.sql`：  
+`001_initial.sql` + `002_outfit_history_scene.sql`：  
 
 | 列 | 说明 |
 |----|------|
 | `id`, `user_id`, `title`, `emoji`, `note`, `created_at` | 当前为**轻量记录**；**无**衣物 id 列表列 |
+| `scene` | 可选；生成时**主场景**（与 `matchingScenes` 一致），用于「穿搭库」按场景 Tab 筛选；旧数据为 null 时仅在「全部」出现 |
 
 给大模型作「历史偏好」时，目前只能传 **标题/表情/笔记/时间**，**无法从 DB 直接还原成套装 id**（与 `develope.md` 中设想的「含衣物 ID 的 outfits 表」不同）。
 
@@ -183,7 +184,7 @@
 | 来源 | 内容 | 大模型价值 |
 |------|------|------------|
 | `OutfitSlotStore` | 用户选中的槽位多选：衣服/裤子/外套/鞋/包 | 约束「本套要包含哪些品类」 |
-| `MatchingCreatePage` | `_scene`（如 `今日推荐`/`通勤职场`…） | 与 `recommendationWorkflowInputs` 的 `scene` 一致建议 |
+| `MatchingCreatePage` | `_scene`（`居家`/`运动`/`正式`/`通勤`/`休闲`） | 与 `recommendationWorkflowInputs` 的 `scene` 一致建议 |
 | `matchingFilterOptions` | 如「优先当季」「爸爸」等 | 仅 Mock，未接 DB |
 | `WeatherSnapshot.recommendationWorkflowInputs` | 已汇总 `scene` + 天气 + 温度 | 见 §2 |
 

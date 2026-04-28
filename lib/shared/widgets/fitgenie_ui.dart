@@ -9,11 +9,15 @@ void showFitGenieToast(
   String message, {
   bool success = false,
 }) {
+  /// TDesign [TDToast.showSuccess] 默认 [maxLines]=1，横排胶囊 maxWidth≈191，易把中文长句打成「⋯」。
+  const int kToastMessageMaxLines = 3;
+
   if (success) {
     TDToast.showSuccess(
       message,
       context: context,
       duration: const Duration(milliseconds: 1600),
+      maxLines: kToastMessageMaxLines,
     );
     return;
   }
@@ -22,6 +26,7 @@ void showFitGenieToast(
     message,
     context: context,
     duration: const Duration(milliseconds: 1600),
+    maxLines: kToastMessageMaxLines,
   );
 }
 
@@ -69,11 +74,17 @@ Future<void> showMockLoading(
 }
 
 /// Shows a non-dismissible loading dialog until [action] completes.
+///
+/// When [cancelLabel] 与 [onCancelRequested] 同时非空时，在文案下方显示「取消」：先调用 [onCancelRequested]
+///（用于中止网络请求等），再关闭弹层；[action] 结束时不再次 pop。
 Future<void> runWithBlockingLoading(
   BuildContext context,
   String message,
-  Future<void> Function() action,
-) async {
+  Future<void> Function() action, {
+  String? cancelLabel,
+  VoidCallback? onCancelRequested,
+}) async {
+  bool dialogClosedByCancel = false;
   showGeneralDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -90,7 +101,7 @@ Future<void> runWithBlockingLoading(
             child: Material(
               color: Colors.transparent,
               child: Container(
-                width: 220,
+                constraints: const BoxConstraints(minWidth: 220, maxWidth: 300),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 24,
@@ -99,7 +110,17 @@ Future<void> runWithBlockingLoading(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: _LoadingBody(message: message),
+                child: _LoadingBody(
+                  message: message,
+                  cancelLabel: cancelLabel,
+                  onCancel: cancelLabel != null && onCancelRequested != null
+                      ? () {
+                          onCancelRequested();
+                          dialogClosedByCancel = true;
+                          Navigator.of(context, rootNavigator: true).pop();
+                        }
+                      : null,
+                ),
               ),
             ),
           );
@@ -108,16 +129,22 @@ Future<void> runWithBlockingLoading(
   try {
     await action();
   } finally {
-    if (context.mounted) {
+    if (context.mounted && !dialogClosedByCancel) {
       Navigator.of(context, rootNavigator: true).pop();
     }
   }
 }
 
 class _LoadingBody extends StatelessWidget {
-  const _LoadingBody({required this.message});
+  const _LoadingBody({
+    required this.message,
+    this.cancelLabel,
+    this.onCancel,
+  });
 
   final String message;
+  final String? cancelLabel;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +166,25 @@ class _LoadingBody extends StatelessWidget {
             height: 1.5,
           ),
         ),
+        if (onCancel != null &&
+            cancelLabel != null &&
+            cancelLabel!.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: onCancel,
+              child: Text(
+                cancelLabel!,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.gray8,
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

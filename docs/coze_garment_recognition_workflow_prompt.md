@@ -18,6 +18,17 @@
 | 候选项来源 | 模型自由发挥 | **必须**从本家庭 `taxonomy_data[category].types` / `key_attributes` 中选；无目录时**仅**以 `property_2.0.md` 的名单为准，**禁止**自造新词作标签与关键属性值 |
 | 兼容 | — | 仍可返回 `type_detail`；App 会读，但**以 `garment_type_tags` 为主** |
 
+#### 1.1.1 App「添加衣物」表：季节 / 风格（与 Coze 输出应对齐）
+
+自 **2026（App 端）** 起，与 `lib/shared/mock/mock_data.dart` 中 `addSeasons` / `addStyles` 一致：
+
+| 字段 | 类型 | 规则 | 合法值（与 App 完全一致，勿自造同义但不同字） |
+|------|------|------|---------------------------------------------|
+| `seasons` | `string[]` | **可多个**；App 中季节为**多选** | `春季`、`夏季`、`秋季`、`冬季`（**不要用**单字 `春/夏/秋/冬` 作为首选，易与滑词匹配；若工作流已习惯简写，请在后处理节点**映射**到上列四字） |
+| `styles` | `string[]` | **可多个**；App 中风格为**多选** | **仅**这 5 个：`居家`、`运动`、`正式`、`通勤`、`休闲`（**已废弃**旧五类：`简约`、`商务`、`复古` 等；App 对旧值有兼容映射，但**新出参请只用新表**，避免空字段） |
+
+**与更旧版文档/工作流的对比**：若你的提示词里仍写「风格：简约、商务、休闲、复古、运动」或示例 `"styles": ["简约"]`，必须整体替换为**上表**；**季节**若写「可填春/夏」建议改为**明确输出四季全称数组**，并允许 `length > 1`（如 `["春季","秋季"]`）。
+
 ### 1.2 优化点
 
 - 输出可校验、可入库、与衣帽库「六类 + 多选类型 + 多选关键属性」一致。
@@ -67,8 +78,8 @@
 | `type_detail` | string | 否 | 兼容旧版；建议 `"{category} - {name}"`；**禁止**用长文代替 `garment_type_tags` 的职责 |
 | `color` | string | 否 | 主色 |
 | `material` | string | 否 | 面料 |
-| `seasons` | string[] | 否 | 季节；**必须是 JSON 数组**（如 `["春"]`），**禁止**写成单个字符串 |
-| `styles` | string[] | 否 | 风格（勿与 `key_attributes` 混为同一套枚举）；**必须是 JSON 数组**（如 `["卡通/游戏风"]`），**禁止**写成 `"styles": "卡通/游戏风"`，否则 Pydantic 等校验会报「expected list, got str」并整段 500 |
+| `seasons` | string[] | 否 | 季节，**可多项**；**必须是 JSON 数组**（如 `["春季","夏季"]`）。**优先**用「春季/夏季/秋季/冬季」四字，与 App `addSeasons` 一致；**禁止**写成单个字符串 |
+| `styles` | string[] | 否 | 风格，**可多项**；**必须是 JSON 数组**（如 `["通勤","休闲"]`），且每项须属于**固定 5 项**：`居家`、`运动`、`正式`、`通勤`、`休闲`（勿与 `key_attributes` 混用） |
 | `warmth` | **number**（float） | 否 | **0–1 之间的小数**，表示主观「保暖/厚度」滑条；**禁止**填中文「薄」「厚」等——「薄/厚」若符合关键属性表，应写在 **`key_attributes`** 里，**不要**填进 `warmth`。不确定时**省略或 null**，勿把 `warmth` 当文字段用 |
 | `size_label` | string | 否 | 尺码 |
 | `wash_status` | string | 否 | 如与 App 一致：`可直接穿着` 等 |
@@ -78,7 +89,7 @@
 
 **工作流最后一步**应输出**一个** JSON。若平台习惯包一层，允许外层为 `{ "data": { ... } }` 或 `{ "result": { ... } }`（App 支持从 `data` / `result` / `output` 解包）。
 
-**若服务端用 Pydantic（如 `ClothRecognitionOutput`）**：`garment_type_tags`、`key_attributes`、`seasons`、`styles` 在 schema 中均为 **list[str]**。大模型若输出 **字符串** 会导致 **HTTP 500**（例：`Input should be a valid list` / `input_type=str`）。**正确**：`"styles": ["休闲"]`；**错误**：`"styles": "休闲"`。代码节点可做一次归一化：若某字段是 `str`，则包成 `[str]` 再入模。
+**若服务端用 Pydantic（如 `ClothRecognitionOutput`）**：`garment_type_tags`、`key_attributes`、`seasons`、`styles` 在 schema 中均为 **list[str]**。大模型若输出 **字符串** 会导致 **HTTP 500**（例：`Input should be a valid list` / `input_type=str`）。**正确**：`"styles": ["休闲"]`；**错误**：`"styles": "休闲"`。代码节点可做一次归一化：若某字段是 `str`，则包成 `[str]` 再入模。（**2026 起** `styles` 的合法项见上表 5 项，勿再输出已废弃的 `简约` 等作**首选**。）
 
 **`warmth`（服务端常 `float()`）**：必须是**数字**（如 `0.35`）。若模型把「薄/厚」写进 `warmth`，Python 会 `ValueError: could not convert string to float: '薄'` 并 500。后端可在 `cloth_recognition_node` 对非数字的 `warmth` **置为 `None`** 或**映射**为 0~1，但**以提示词约束优先**，避免大模型往数字字段塞中文。
 
@@ -90,7 +101,7 @@
 ### 3.2 为何 `material` / `seasons` / `styles` 等可能全是 `null`
 
 - 这些键在 `GarmentRecognitionResult` 中均为**可选**；大模型在提示词未**强制**、或**无法**从图判断、或**无法映射到 App 内枚举**时，常省略，解析后即 `null` 或空数组。
-- 若希望**减少空值**：在提示词中要求「能推断则必填」并**列出与 App 一致的枚举**（如季节与 `addSeasons`、风格与 `addStyles` 等，见衣橱添加页数据）；**材质**需能落到 `garmentMaterialOptions` 的某一标签，否则 App 的 `_matchOptionLabel` 可能仍不采纳。
+- 若希望**减少空值**：在提示词中要求「能推断则必填」并**列出与 App 一致的枚举**（`addSeasons` = `春季|夏季|秋季|冬季`；`addStyles` = `居家|运动|正式|通勤|休闲`；见 `lib/shared/mock/mock_data.dart`）；**材质**需能落到 `garmentMaterialOptions` 的某一标签，否则 App 的 `_matchOptionLabel` 可能仍不采纳。
 
 ### 3.3 易错样例：套装、西装与「仅一词」
 
@@ -149,7 +160,7 @@
 - 可输出 name 作为**简短**中文描述/品名；不得把表外词塞进 garment_type_tags 或 key_attributes。
 
 【其他字段】
-- 颜色：尽量填。`seasons` 与 `styles` 若填写，**必须**是 **JSON 字符串数组**，例如 `["春"]`、`["卡通/游戏风"]`；**禁止**写成单字符串（错误示例：`"styles": "卡通/游戏风"`）。可省略或 `[]`。
+- 颜色：尽量填。`seasons` 与 `styles` 若填写，**必须**是 **JSON 字符串数组**；`seasons` 每项优先为 `春季|夏季|秋季|冬季`（**可多个**，如 `["春季","秋季"]`）；`styles` 每项**只能**为 `居家|运动|正式|通勤|休闲` 之一（**可多个**）。**禁止**写成单字符串（错误示例：`"styles": "休闲"` 而非数组）。可省略或 `[]`。
 - **warmth**：若填写，**只能是 0~1 的小数**（如 `0.2` 偏薄款感、`0.8` 偏厚/保暖）。**绝对禁止**把 `warmth` 写成 `薄`、`厚` 等字——**薄/厚**应出现在 **`key_attributes`**（外套时），**不要**塞进 `warmth`，否则服务端会 `float("薄")` 报错。拿不准时省略 `warmth`。
 - 材质、尺码、清洗状态、置信度：在能合理推断时填写；非常不确定时省略或 null，**不要瞎编**不存在的材料名。
 
@@ -186,5 +197,6 @@
 
 - **后处理强校验**：若模型仍输出 2 个 `garment_type_tags`，代码节点**只保留第一个**并打日志，或回退到重试/默认。
 - **与家庭目录同步**：线上 `garment_taxonomy` 若曾自定义类型名，**以传入的 `taxonomy_data` 为准**（property_2.0 仅作无目录时的默认）。
-- **减少 null**：若产品希望材质/季节几乎总有值，需在工作流中给出**与 App 选项一致的**枚举并写进提示词，并说明无法判断时的默认值策略（如季节允许多选则谨慎填写）。
+- **减少 null**：若产品希望材质/季节几乎总有值，需在工作流中给出**与 App 选项一致的**枚举并写进提示词，并说明无法判断时的默认值策略。**季节、风格在 App 中均为多选**；`seasons` / `styles` 允许返回 **1 个或多个**合法值（见第 1.1.1 节）。
+- **给 Coze 内「编程改工作流」用的一页式说明**（与旧版差分、要改哪几句提示词）：见同目录 `coze_garment_workflow_update_prompt_for_coze.md`。
 - **主图 `master_image_base64`**：若本流程不做抠图，可省略，避免大 payload。

@@ -368,20 +368,20 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
         onTap: WeatherCredentials.isConfigured ? _showCityPicker : null,
         borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(vertical: 1),
           child: Row(
             children: <Widget>[
               const Text(
                 '天气 · ',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 13,
                   color: Colors.white70,
                 ),
               ),
               Text(
                 _selectedCity,
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
                 ),
@@ -391,7 +391,7 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                 const Icon(
                   Icons.arrow_drop_down_rounded,
                   color: Colors.white,
-                  size: 28,
+                  size: 26,
                 ),
               ],
             ],
@@ -480,23 +480,23 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
         FitGeniePageScaffold(
           title: 'FitGenie',
           leading: _buildWardrobeHomeMoreButton(),
-          body: Stack(
-            children: <Widget>[
+      body: Stack(
+        children: <Widget>[
               RefreshIndicator(
                 color: AppTheme.brand,
                 onRefresh: _reloadWardrobeData,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      _buildWeatherCard(),
-                      const SizedBox(height: 12),
-                      _buildInsightBar(),
-                      const SizedBox(height: 12),
-                      _buildCategoryGrid(),
-                      const SizedBox(height: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _buildWeatherCard(),
+                const SizedBox(height: 12),
+                _buildInsightBar(),
+                const SizedBox(height: 12),
+                _buildCategoryGrid(),
+                const SizedBox(height: 12),
                       _buildWardrobeFamilyOutfitStatsEntry(),
                       const SizedBox(height: 12),
                       _buildWardrobeFamilyShareEntry(),
@@ -504,11 +504,11 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                       if (SupabaseCredentials.isConfigured) _buildTaxonomyEntry(),
                     ],
                   ),
-                ),
-              ),
-            ],
+            ),
           ),
-          bottomBar: BottomActionContainer(
+        ],
+      ),
+      bottomBar: BottomActionContainer(
             child: TDButton(
               text: '今日穿搭生成',
               size: TDButtonSize.large,
@@ -545,16 +545,16 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
 
   Widget _buildWeatherCard() {
     if (_weatherLoading || _weatherSnapshot == null) {
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: AppTheme.primaryGradient,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        height: 200,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
+    return Container(
+        padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: AppTheme.primaryGradient,
+          borderRadius: BorderRadius.circular(16),
+      ),
+        height: 168,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
             _buildWeatherCityHeader(),
             const Expanded(
               child: Center(
@@ -585,10 +585,10 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
     final List<WeatherDailyItem> rowDays = days.take(3).toList();
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: AppTheme.primaryGradient,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,7 +596,7 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
           _buildWeatherCityHeader(),
           if (_weatherError != null)
             Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 4),
+              padding: const EdgeInsets.only(top: 4, bottom: 2),
               child: Text(
                 _weatherError!,
                 style: TextStyle(
@@ -606,19 +606,19 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
               ),
             ),
           if (apiSub != null) ...<Widget>[
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               apiSub,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 color: Colors.white.withValues(alpha: 0.85),
               ),
             ),
           ],
           if (apiSub != null || _weatherError != null)
-            const SizedBox(height: 4)
+            const SizedBox(height: 3)
           else
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
           Row(
             children: <Widget>[
               Expanded(
@@ -627,7 +627,7 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                       ? '${s.currentTempC!.round()}°C'
                       : '--°C',
                   style: const TextStyle(
-                    fontSize: 48,
+                    fontSize: 40,
                     fontWeight: FontWeight.w300,
                     color: Colors.white,
                   ),
@@ -635,34 +635,34 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
               ),
               Text(
                 s.conditionEmoji ?? '☀️',
-                style: const TextStyle(fontSize: 42),
+                style: const TextStyle(fontSize: 34),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Wrap(
-            spacing: 16,
-            runSpacing: 4,
+            spacing: 12,
+            runSpacing: 3,
             children: <Widget>[
               Text(
                 '🌤️ ${s.conditionText ?? '—'}',
-                style: const TextStyle(fontSize: 14, color: Colors.white),
+                style: const TextStyle(fontSize: 13, color: Colors.white),
               ),
               if (s.windText != null && s.windText!.trim().isNotEmpty)
-                Text(
+              Text(
                   '💨 ${s.windText!.trim()}',
-                  style: const TextStyle(fontSize: 14, color: Colors.white),
-                ),
+                  style: const TextStyle(fontSize: 13, color: Colors.white),
+              ),
               if (s.humidityPercent != null)
-                Text(
+              Text(
                   '💧 湿度 ${s.humidityPercent}%',
-                  style: const TextStyle(fontSize: 14, color: Colors.white),
-                ),
+                  style: const TextStyle(fontSize: 13, color: Colors.white),
+              ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           Container(height: 1, color: Colors.white.withValues(alpha: 0.2)),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: rowDays
@@ -672,20 +672,20 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                       Text(
                         item.dayLabel,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           color: Colors.white70,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         item.iconEmoji,
-                        style: const TextStyle(fontSize: 18),
+                        style: const TextStyle(fontSize: 16),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         item.tempRangeText,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           color: Colors.white,
                         ),
                       ),
@@ -843,21 +843,53 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
         ),
         const SizedBox(height: 12),
         TDButton(
-          text: '衣帽库',
+          text: '添加衣物',
           type: TDButtonType.outline,
           theme: TDButtonTheme.primary,
           size: TDButtonSize.large,
           isBlock: true,
-          iconWidget: const Text('🧺', style: TextStyle(fontSize: 18)),
+          iconWidget: const Icon(
+            Icons.add_photo_alternate_outlined,
+            size: 20,
+            color: AppTheme.brand,
+          ),
           onTap: () => Navigator.of(context)
-              .pushNamed(AppRoutes.wardrobeLibrary)
+              .pushNamed(AppRoutes.addClothes)
               .then((_) => _reloadWardrobeData()),
+        ),
+        const SizedBox(height: 12),
+        TDButton(
+          text: '穿搭库',
+          type: TDButtonType.outline,
+          theme: TDButtonTheme.primary,
+          size: TDButtonSize.large,
+          isBlock: true,
+          iconWidget: const Icon(
+            Icons.checkroom_outlined,
+            size: 20,
+            color: AppTheme.brand,
+          ),
+          onTap: () {
+            if (!SupabaseCredentials.isConfigured) {
+              showFitGenieToast(
+                context,
+                '请先配置 Supabase 后再查看穿搭库',
+                success: false,
+              );
+              return;
+            }
+            if (Supabase.instance.client.auth.currentUser == null) {
+              showFitGenieToast(context, '请先登录', success: false);
+              return;
+            }
+            Navigator.of(context).pushNamed(AppRoutes.outfitLibrary);
+          },
         ),
       ],
     );
   }
 
-  /// 自家庭管理页迁入：入口在衣帽库按钮下方，行为不变。
+  /// 自家庭管理页迁入：入口在「添加衣物」按钮下方，行为不变。
   Widget _buildWardrobeFamilyOutfitStatsEntry() {
     return InkWell(
       borderRadius: BorderRadius.circular(16),
@@ -871,7 +903,7 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
         ),
         child: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
+      children: <Widget>[
             Row(
               children: <Widget>[
                 Expanded(
@@ -918,17 +950,17 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
       borderRadius: BorderRadius.circular(12),
       onTap: () {
         Navigator.of(context).pushNamed(AppRoutes.garmentTaxonomy);
-      },
-      child: SurfaceCard(
-        padding: const EdgeInsets.all(16),
+                      },
+                      child: SurfaceCard(
+                        padding: const EdgeInsets.all(16),
         child: Row(
           children: <Widget>[
             const Icon(Icons.tune_rounded, color: AppTheme.brand, size: 22),
             const SizedBox(width: 12),
             const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
                   Text(
                     '编辑衣物类型 / 关键属性表',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
@@ -955,7 +987,7 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
       child: SurfaceCard(
         padding: const EdgeInsets.all(16),
         child: const Row(
-          children: <Widget>[
+                              children: <Widget>[
             _WardrobeShareIcon(),
             SizedBox(width: 12),
             Expanded(
@@ -1019,11 +1051,11 @@ class _WardrobeShareIcon extends StatelessWidget {
     return Container(
       width: 48,
       height: 48,
-      decoration: BoxDecoration(
+                                  decoration: BoxDecoration(
         color: const Color(0xFFFDECEE),
         borderRadius: BorderRadius.circular(12),
-      ),
-      alignment: Alignment.center,
+                                  ),
+                                  alignment: Alignment.center,
       child: const Text('📤', style: TextStyle(fontSize: 24)),
     );
   }
@@ -1120,16 +1152,16 @@ class _AddClothesPageState extends State<AddClothesPage> {
                               onPressed: () => Navigator.of(ctx).pop(),
                             ),
                             const Expanded(
-                              child: Text(
+                                  child: Text(
                                 '选择归属人（可多选）',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                  color: AppTheme.gray10,
+                                      color: AppTheme.gray10,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
                             TextButton(
                               onPressed: () {
                                 if (local.isEmpty) {
@@ -1150,7 +1182,7 @@ class _AddClothesPageState extends State<AddClothesPage> {
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Text(
+                                      child: Text(
                           '可勾选多人；与衣帽库「按成员筛选」一致，任一人命中即会显示该衣物。',
                           style: TextStyle(
                             fontSize: 12,
@@ -1188,11 +1220,11 @@ class _AddClothesPageState extends State<AddClothesPage> {
                             );
                           },
                         ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
             );
           },
         );
@@ -1611,16 +1643,17 @@ class _AddClothesPageState extends State<AddClothesPage> {
       _warmth = g.warmth!.clamp(0.0, 1.0);
     }
     _selectedSeasons.clear();
-    if (g.seasons.isNotEmpty) {
-      final String? m = _matchOptionLabel(g.seasons.first, addSeasons);
+    for (final String s in g.seasons) {
+      final String? m = _matchOptionLabel(s, addSeasons);
       if (m != null) {
         _selectedSeasons.add(m);
       }
     }
     _selectedStyles.clear();
     for (final String s in g.styles) {
-      final String? m = _matchOptionLabel(s, addStyles);
-      if (m != null) {
+      String? m = _matchOptionLabel(s, addStyles);
+      m ??= kLegacyGarmentStyleToNew[s.trim()];
+      if (m != null && addStyles.contains(m)) {
         _selectedStyles.add(m);
       }
     }
@@ -1718,35 +1751,35 @@ class _AddClothesPageState extends State<AddClothesPage> {
       canPop: !_saveInProgress,
       child: FitGeniePageScaffold(
         title: pageTitle,
-        showBack: true,
+      showBack: true,
         rightText: _saveInProgress ? '保存中' : '完成',
         onRightTap: _saveInProgress ? null : _saveClothes,
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 128),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              _buildSteps(),
-              const SizedBox(height: 12),
-              _buildUploadPanel(),
-              const SizedBox(height: 12),
-              _buildPreviewGrid(),
-              const SizedBox(height: 12),
-              _buildRecognitionState(),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 128),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _buildSteps(),
+            const SizedBox(height: 12),
+            _buildUploadPanel(),
+            const SizedBox(height: 12),
+            _buildPreviewGrid(),
+            const SizedBox(height: 12),
+            _buildRecognitionState(),
               if ((_recognitionPhase == _RecognitionPhase.succeeded ||
                       _recognitionPhase == _RecognitionPhase.manualNoAi) &&
                   _masterImageBytes != null) ...<Widget>[
                 const SizedBox(height: 12),
                 _buildMasterImagePreview(),
               ],
-              const SizedBox(height: 12),
-              _buildAccuracyRow(),
-              const SizedBox(height: 12),
-              _buildForm(),
-            ],
-          ),
+            const SizedBox(height: 12),
+            _buildAccuracyRow(),
+            const SizedBox(height: 12),
+            _buildForm(),
+          ],
         ),
-        bottomBar: BottomActionContainer(
+      ),
+      bottomBar: BottomActionContainer(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -1762,34 +1795,34 @@ class _AddClothesPageState extends State<AddClothesPage> {
                 const SizedBox(height: 8),
               ],
               Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TDButton(
-                      text: '取消',
-                      type: TDButtonType.fill,
-                      theme: TDButtonTheme.light,
-                      size: TDButtonSize.large,
+          children: <Widget>[
+            Expanded(
+              child: TDButton(
+                text: '取消',
+                type: TDButtonType.fill,
+                theme: TDButtonTheme.light,
+                size: TDButtonSize.large,
                       disabled: _saveInProgress,
                       onTap: _saveInProgress
                           ? null
                           : () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TDButton(
-                      text: '保存衣物',
-                      size: TDButtonSize.large,
-                      theme: TDButtonTheme.primary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TDButton(
+                text: '保存衣物',
+                size: TDButtonSize.large,
+                theme: TDButtonTheme.primary,
                       disabled: _saveInProgress ||
                           _sizeController.text.trim().isEmpty ||
                           _garmentCategory == null ||
                           _garmentTypeTags.isEmpty ||
                           (SupabaseCredentials.isConfigured && !_hasImageForSave),
                       onTap: _saveInProgress ? null : _saveClothes,
-                    ),
-                  ),
-                ],
+              ),
+            ),
+          ],
               ),
             ],
           ),
@@ -1880,14 +1913,15 @@ class _AddClothesPageState extends State<AddClothesPage> {
       if (matched.isNotEmpty) {
         _selectedSeasons
           ..clear()
-          ..add(matched.first);
+          ..addAll(matched);
       }
     }
     if (r.styles.isNotEmpty) {
       final Set<String> next = <String>{};
       for (final String s in r.styles) {
-        final String? m = _matchOptionLabel(s, addStyles);
-        if (m != null) {
+        String? m = _matchOptionLabel(s, addStyles);
+        m ??= kLegacyGarmentStyleToNew[s.trim()];
+        if (m != null && addStyles.contains(m)) {
           next.add(m);
         }
       }
@@ -2340,11 +2374,11 @@ class _AddClothesPageState extends State<AddClothesPage> {
                           color: AppTheme.gray2,
                           alignment: Alignment.center,
                           padding: const EdgeInsets.all(16),
-                          child: const Text(
+              child: const Text(
                             '请使用上方「拍照」或「相册」添加原图\n（连接 Supabase 时保存必填）',
-                            textAlign: TextAlign.center,
+                textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 13, color: AppTheme.gray7),
-                          ),
+              ),
                         )),
             ),
           ),
@@ -2384,11 +2418,11 @@ class _AddClothesPageState extends State<AddClothesPage> {
               child: Image.memory(
                 bytes,
                 fit: BoxFit.cover,
-                alignment: Alignment.center,
+              alignment: Alignment.center,
                 gaplessPlayback: true,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -2447,49 +2481,49 @@ class _AddClothesPageState extends State<AddClothesPage> {
           ),
         );
       case _RecognitionPhase.succeeded:
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE8F8F2),
-            borderRadius: BorderRadius.circular(16),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F8F2),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Row(
+        children: <Widget>[
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: AppTheme.success,
+            child: Text(
+              '✓',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
-          child: const Row(
-            children: <Widget>[
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: AppTheme.success,
-                child: Text(
-                  '✓',
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                      '识别完成',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.gray10,
                   ),
                 ),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      '识别完成',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray10,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
+                SizedBox(height: 4),
+                Text(
                       '已填入下方表单，请核对后保存。',
-                      style: TextStyle(fontSize: 13, color: AppTheme.gray7),
-                    ),
-                  ],
+                  style: TextStyle(fontSize: 13, color: AppTheme.gray7),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        );
+        ],
+      ),
+    );
       case _RecognitionPhase.failed:
         return Container(
           padding: const EdgeInsets.all(16),
@@ -2796,18 +2830,20 @@ class _AddClothesPageState extends State<AddClothesPage> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 20),
-          const _FieldLabel('季节'),
+          const _FieldLabel('季节（可多选）'),
           MultiSelectTagWrap(
             labels: addSeasons,
             selectedLabels: _selectedSeasons,
             onToggle: (String label) => setState(() {
-              _selectedSeasons
-                ..clear()
-                ..add(label);
+              if (_selectedSeasons.contains(label)) {
+                _selectedSeasons.remove(label);
+              } else {
+                _selectedSeasons.add(label);
+              }
             }),
           ),
           const SizedBox(height: 20),
-          const _FieldLabel('风格'),
+          const _FieldLabel('风格（可多选）'),
           MultiSelectTagWrap(
             labels: addStyles,
             selectedLabels: _selectedStyles,
@@ -2941,15 +2977,15 @@ class _AddClothesPageState extends State<AddClothesPage> {
         try {
           await _garmentRepository.updateGarment(
             id: id,
-            name: name.isEmpty ? '未命名衣物' : name,
+        name: name.isEmpty ? '未命名衣物' : name,
             category: _garmentCategory!,
             typeDetail: _typeDetailForDb(),
             garmentTypeTags: _sortedTags(_garmentTypeTags),
             keyAttributes: _sortedTags(_keyAttributeTags),
-            sizeLabel: _sizeController.text.trim(),
-            warmth: _warmth,
-            seasons: _selectedSeasons.toList(),
-            styles: _selectedStyles.toList(),
+        sizeLabel: _sizeController.text.trim(),
+        warmth: _warmth,
+        seasons: _selectedSeasons.toList(),
+        styles: _selectedStyles.toList(),
             frequency:
                 _selectedFrequency.isEmpty ? null : _selectedFrequency.first,
             washStatus:
@@ -2973,15 +3009,20 @@ class _AddClothesPageState extends State<AddClothesPage> {
             Uint8List? masterForThumb;
             final Uint8List? masterBytes = _masterImageBytes;
             if (masterBytes != null && masterBytes.isNotEmpty) {
-              final String masterCt = _masterMimeType ?? 'image/jpeg';
-              final String masterExt = _extForMasterMime(masterCt);
+              final Uint8List? asJpg = tryCompressMasterToJpeg(masterBytes);
+              final Uint8List toUpload = asJpg ?? masterBytes;
+              final String masterCt = asJpg != null
+                  ? 'image/jpeg'
+                  : (_masterMimeType ?? 'image/jpeg');
+              final String masterExt =
+                  asJpg != null ? 'jpg' : _extForMasterMime(masterCt);
               masterPath = '$owner/${id}_master.$masterExt';
               await _garmentRepository.uploadGarmentImageBytes(
                 storagePath: masterPath,
-                bytes: masterBytes,
+                bytes: toUpload,
                 contentType: masterCt,
               );
-              masterForThumb = masterBytes;
+              masterForThumb = toUpload;
             }
             final String thumbPath = '$owner/${id}_thumb.jpg';
             final Uint8List thumbBytes = buildListThumbnailJpeg(
@@ -2999,14 +3040,14 @@ class _AddClothesPageState extends State<AddClothesPage> {
               thumbPath: thumbPath,
             );
           }
-          if (!mounted) {
-            return;
-          }
+      if (!mounted) {
+        return;
+      }
           showFitGenieToast(context, '已保存', success: true);
-          await Future<void>.delayed(const Duration(milliseconds: 360));
-          if (!mounted) {
-            return;
-          }
+      await Future<void>.delayed(const Duration(milliseconds: 360));
+      if (!mounted) {
+        return;
+      }
           Navigator.of(context).pop(true);
         } catch (e) {
           if (mounted) {
@@ -3053,15 +3094,20 @@ class _AddClothesPageState extends State<AddClothesPage> {
         Uint8List? masterForThumb;
         final Uint8List? masterBytes = _masterImageBytes;
         if (masterBytes != null && masterBytes.isNotEmpty) {
-          final String masterCt = _masterMimeType ?? 'image/jpeg';
-          final String masterExt = _extForMasterMime(masterCt);
+          final Uint8List? asJpg = tryCompressMasterToJpeg(masterBytes);
+          final Uint8List toUpload = asJpg ?? masterBytes;
+          final String masterCt = asJpg != null
+              ? 'image/jpeg'
+              : (_masterMimeType ?? 'image/jpeg');
+          final String masterExt =
+              asJpg != null ? 'jpg' : _extForMasterMime(masterCt);
           masterPath = '$uid/${g.id}_master.$masterExt';
           await _garmentRepository.uploadGarmentImageBytes(
             storagePath: masterPath,
-            bytes: masterBytes,
+            bytes: toUpload,
             contentType: masterCt,
           );
-          masterForThumb = masterBytes;
+          masterForThumb = toUpload;
         }
         final String thumbPath = '$uid/${g.id}_thumb.jpg';
         final Uint8List thumbBytes = buildListThumbnailJpeg(
@@ -3079,11 +3125,11 @@ class _AddClothesPageState extends State<AddClothesPage> {
           thumbPath: thumbPath,
         );
         saved = g;
-      } catch (e, _) {
-        if (!mounted) {
-          return;
-        }
-        showFitGenieToast(context, '保存失败：$e');
+    } catch (e, _) {
+      if (!mounted) {
+        return;
+      }
+      showFitGenieToast(context, '保存失败：$e');
         return;
       }
       if (!mounted) {
@@ -3106,8 +3152,9 @@ class _AddClothesPageState extends State<AddClothesPage> {
   }
 }
 
-/// 衣帽库：展示当前用户衣物；[initialCategory] 为 `wardrobeCategories` 名称（六类之一），null 表示全部。
-/// [pickerMode] 为 true 时为穿搭选品：样式与列表一致，按 [memberLabel] 过滤，右上角勾选，[initialSelectedIds] 回显。
+/// 衣帽库：展示当前用户衣物。
+/// 非 [pickerMode]：顶部 [TabBar] 为六类 [kGarmentCategories]；[initialCategory] 为六类之一时选中对应 Tab，null 时默认「衣服」。
+/// [pickerMode] 为 true 时为穿搭选品：无 Tab，仅 [initialCategory] 槽位；按 [memberLabel] 过滤，[initialSelectedIds] 回显。
 class WardrobeLibraryPage extends StatefulWidget {
   const WardrobeLibraryPage({
     super.key,
@@ -3126,15 +3173,32 @@ class WardrobeLibraryPage extends StatefulWidget {
   State<WardrobeLibraryPage> createState() => _WardrobeLibraryPageState();
 }
 
-class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
+class _WardrobeLibraryPageState extends State<WardrobeLibraryPage>
+    with SingleTickerProviderStateMixin {
   final GarmentRepository _repo = GarmentRepository();
   List<Garment> _garments = <Garment>[];
   bool _loading = true;
   Set<String> _pickerSelectedIds = <String>{};
 
+  /// 浏览模式下长按进入多选；[pickerMode] 时不使用。
+  bool _multiSelectMode = false;
+  final Set<String> _bulkSelectedIds = <String>{};
+
+  /// 非 [pickerMode] 下列表当前分类；[pickerMode] 下未使用，仅占位避免 [late] 未初始化。
+  String _browseCategory = kGarmentCategories.first;
+  TabController? _categoryTabController;
+
+  static int _indexForInitialCategory(String? c) {
+    if (c == null || c.trim().isEmpty) {
+      return 0;
+    }
+    final int i = kGarmentCategories.indexOf(c.trim());
+    return i < 0 ? 0 : i;
+  }
+
   static const int _kListFetchLimit = 100;
   static const int _kPickerListFetchLimit = 120;
-  /// 预取列表前若干张的签名 URL + 磁盘缩略，减少网格里 [GarmentSignedImage] 双段转圈时间。
+  /// 预取与详情相同的主图路径（[Garment.listDisplayImagePath]），签 URL + 磁盘缓存，进详情可立刻命中同一条缓存。
   static const int _kPrefetchThumbCap = 24;
   static const int _kPrefetchConcurrency = 4;
 
@@ -3143,17 +3207,121 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
     super.initState();
     if (widget.pickerMode) {
       _pickerSelectedIds = Set<String>.from(widget.initialSelectedIds);
+    } else {
+      final int tabI = _indexForInitialCategory(widget.initialCategory);
+      _browseCategory = kGarmentCategories[tabI];
+      _categoryTabController = TabController(
+        length: kGarmentCategories.length,
+        vsync: this,
+        initialIndex: tabI,
+      );
     }
     unawaited(_bootstrap());
   }
 
+  @override
+  void dispose() {
+    _categoryTabController?.dispose();
+    super.dispose();
+  }
+
+  /// 用 [TabBar.onTap] 切换分类。勿用 [TabController.addListener]：列表/图片加载引起重布局时
+  /// `listener` 曾误与 Tab 下标偶发失步，把当前类误改到其它 Tab（如「衣服」变「裤子」）。
+  void _onWardrobeCategoryTabTapped(int index) {
+    if (widget.pickerMode || _categoryTabController == null) {
+      return;
+    }
+    if (index < 0 || index >= kGarmentCategories.length) {
+      return;
+    }
+    final String next = kGarmentCategories[index];
+    if (next == _browseCategory) {
+      return;
+    }
+    setState(() {
+      _browseCategory = next;
+      _multiSelectMode = false;
+      _bulkSelectedIds.clear();
+    });
+    unawaited(_onBrowseCategorySwitched());
+  }
+
+  Future<void> _onBrowseCategorySwitched() async {
+    if (!SupabaseCredentials.isConfigured || !mounted) {
+      return;
+    }
+    final List<Garment>? mem = WardrobeListCache.get(_browseCategory, false);
+    if (mem != null) {
+      if (mounted) {
+        setState(() {
+          _garments = mem;
+          _loading = false;
+        });
+        unawaited(_prefetchThumbnails(mem));
+      }
+    } else {
+      if (mounted) {
+        setState(() {
+          _garments = <Garment>[];
+          _loading = true;
+        });
+      }
+    }
+    await _load();
+  }
+
   Future<void> _bootstrap() async {
     if (widget.pickerMode) {
+      // 与衣帽库同页签一致：有内存/磁盘缓存时先出列表 + 预取缩略，避免点「选某槽」时长时间骨架屏
+      // （网络仍在 _load 中刷新；限类名与 [onlyWearable:false] 与列表页缓存键一致，再按成员过滤展示）。
+      final List<Garment>? mem = WardrobeListCache.get(
+        widget.initialCategory,
+        false,
+      );
+      if (mem != null) {
+        final List<Garment> filtered =
+            filterGarmentsByMemberLabel(mem, widget.memberLabel);
+        if (mounted) {
+          setState(() {
+            _garments = filtered;
+            _loading = false;
+          });
+        }
+        unawaited(_prefetchThumbnails(filtered));
+        unawaited(_load());
+        return;
+      }
+      if (SupabaseCredentials.isConfigured) {
+        final String? uid = Supabase.instance.client.auth.currentUser?.id;
+        if (uid != null) {
+          final List<Garment>? disk = await WardrobeListCache.loadPersisted(
+            uid,
+            widget.initialCategory,
+            false,
+          );
+          if (disk != null && disk.isNotEmpty) {
+            WardrobeListCache.primeMemory(
+              widget.initialCategory,
+              false,
+              disk,
+            );
+            final List<Garment> filtered =
+                filterGarmentsByMemberLabel(disk, widget.memberLabel);
+            if (mounted) {
+              setState(() {
+                _garments = filtered;
+                _loading = false;
+              });
+              unawaited(_prefetchThumbnails(filtered));
+            }
+          }
+        }
+      }
       unawaited(_load());
       return;
     }
     final List<Garment>? mem = WardrobeListCache.get(
-      widget.initialCategory,
+      _browseCategory,
       false,
     );
     if (mem != null) {
@@ -3172,12 +3340,12 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
       if (uid != null) {
         final List<Garment>? disk = await WardrobeListCache.loadPersisted(
           uid,
-          widget.initialCategory,
+          _browseCategory,
           false,
         );
         if (disk != null && disk.isNotEmpty) {
           WardrobeListCache.primeMemory(
-            widget.initialCategory,
+            _browseCategory,
             false,
             disk,
           );
@@ -3213,6 +3381,7 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
         });
       }
       try {
+        final String? userId = Supabase.instance.client.auth.currentUser?.id;
         final List<Garment> raw = await _repo
             .listForCurrentUser(
               limit: _kPickerListFetchLimit,
@@ -3224,6 +3393,12 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
         if (!mounted) {
           return;
         }
+        WardrobeListCache.put(
+          widget.initialCategory,
+          false,
+          raw,
+          userId: userId,
+        );
         final List<Garment> list =
             filterGarmentsByMemberLabel(raw, widget.memberLabel);
         setState(() {
@@ -3267,23 +3442,27 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
     if (showBlockingLoader && mounted) {
       setState(() => _loading = true);
     }
+    final String categoryForThisRequest = _browseCategory;
     try {
       final List<Garment> list = await _repo
           .listForCurrentUser(
             limit: _kListFetchLimit,
-            category: widget.initialCategory,
+            category: categoryForThisRequest,
             onlyWearable: false,
           )
           .timeout(const Duration(seconds: 22));
+      if (!mounted) {
+        return;
+      }
+      if (categoryForThisRequest != _browseCategory) {
+        return;
+      }
       WardrobeListCache.put(
-        widget.initialCategory,
+        categoryForThisRequest,
         false,
         list,
         userId: userId,
       );
-      if (!mounted) {
-        return;
-      }
       final String nextSig = WardrobeListCache.listContentSignature(list);
       final String prevSig = WardrobeListCache.listContentSignature(_garments);
       if (nextSig != prevSig) {
@@ -3299,6 +3478,9 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
       if (!mounted) {
         return;
       }
+      if (categoryForThisRequest != _browseCategory) {
+        return;
+      }
       setState(() => _loading = false);
       if (mounted) {
         showFitGenieToast(
@@ -3308,6 +3490,9 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
       }
     } catch (_) {
       if (!mounted) {
+        return;
+      }
+      if (categoryForThisRequest != _browseCategory) {
         return;
       }
       setState(() {
@@ -3326,6 +3511,94 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
           arguments: ClothesDetailRouteArgs(id: g.id, listSnapshot: g),
         )
         .then((_) => _load());
+  }
+
+  void _exitMultiSelect() {
+    if (!_multiSelectMode) {
+      return;
+    }
+    setState(() {
+      _multiSelectMode = false;
+      _bulkSelectedIds.clear();
+    });
+  }
+
+  void _onWardrobeBulkDeleteTap() {
+    if (widget.pickerMode) {
+      return;
+    }
+    if (_bulkSelectedIds.isEmpty) {
+      showFitGenieToast(
+        context,
+        '请先选择要删除的衣物',
+        success: false,
+      );
+      return;
+    }
+    final int n = _bulkSelectedIds.length;
+    if (!SupabaseCredentials.isConfigured) {
+      return;
+    }
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'bulk_delete',
+      barrierColor: Colors.black.withValues(alpha: 0.35),
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder:
+          (
+        BuildContext _,
+        Animation<double> animation,
+        Animation<double> secondaryAnimation,
+      ) {
+        return TDAlertDialog(
+          title: n == 1 ? '确认删除该衣物？' : '确认删除已选 $n 件衣物？',
+          content: '删除后衣物会从家庭衣帽库中移除，并可能影响已有穿搭推荐记录。',
+          leftBtn: TDDialogButtonOptions(
+            title: '取消',
+            action: () => Navigator.of(context, rootNavigator: true).pop(),
+            theme: TDButtonTheme.light,
+          ),
+          rightBtn: TDDialogButtonOptions(
+            title: '确认删除',
+            action: () async {
+              Navigator.of(context, rootNavigator: true).pop();
+              final List<String> ids = List<String>.from(_bulkSelectedIds);
+              try {
+                await runWithBlockingLoading(
+                  context,
+                  '正在删除…',
+                  () async {
+                    for (final String id in ids) {
+                      await _repo.deleteGarment(id);
+                    }
+                  },
+                );
+                if (!mounted) {
+                  return;
+                }
+                setState(() {
+                  _multiSelectMode = false;
+                  _bulkSelectedIds.clear();
+                });
+                showFitGenieToast(context, '已删除', success: true);
+                unawaited(_load());
+              } catch (e) {
+                if (mounted) {
+                  showFitGenieToast(
+                    context,
+                    '删除失败：$e',
+                    success: false,
+                  );
+                }
+              }
+            },
+            theme: TDButtonTheme.danger,
+          ),
+          buttonStyle: TDDialogButtonStyle.normal,
+        );
+      },
+    );
   }
 
   Future<void> _prefetchThumbnails(List<Garment> garments) async {
@@ -3347,7 +3620,10 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
         paths.sublist(i, end).map((String p) async {
           try {
             final String u = await _repo.createSignedImageUrl(p);
-            await FitgenieImageCache.manager.getSingleFile(u);
+            await FitgenieImageCache.manager.getSingleFile(
+              u,
+              key: FitgenieImageCache.cacheKeyGarmentImagePath(p),
+            );
           } catch (_) {
             // 忽略单张失败，避免阻断整批
           }
@@ -3361,37 +3637,112 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
     final String? cat = widget.initialCategory;
     final String title = widget.pickerMode
         ? '选${kCategoryShortLabel[cat ?? ''] ?? cat ?? '衣物'}'
-        : (cat == null || cat.isEmpty ? '衣帽库' : '衣帽库 · $cat');
+        : '衣帽库';
 
-    return FitGeniePageScaffold(
-      title: title,
-      showBack: true,
-      rightText: widget.pickerMode ? '完成' : '添加',
-      onRightTap: widget.pickerMode
-          ? () {
-              final List<Garment> out = <Garment>[];
-              for (final Garment g in _garments) {
-                if (_pickerSelectedIds.contains(g.id)) {
-                  out.add(g);
+    final Widget listScroll = RefreshIndicator(
+      color: AppTheme.brand,
+      onRefresh: _load,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: _buildWardrobeSlivers(),
+      ),
+    );
+
+    return PopScope(
+      canPop: widget.pickerMode || !_multiSelectMode,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (didPop) {
+          return;
+        }
+        if (!widget.pickerMode && _multiSelectMode) {
+          _exitMultiSelect();
+        }
+      },
+      child: FitGeniePageScaffold(
+        title: title,
+        showBack: true,
+        onBack: widget.pickerMode
+            ? null
+            : () {
+                if (_multiSelectMode) {
+                  _exitMultiSelect();
+                } else {
+                  Navigator.of(context).maybePop();
                 }
+              },
+        rightText: widget.pickerMode
+            ? '完成'
+            : (_multiSelectMode ? '删除' : null),
+        onRightTap: widget.pickerMode
+            ? () {
+                final List<Garment> out = <Garment>[];
+                for (final Garment g in _garments) {
+                  if (_pickerSelectedIds.contains(g.id)) {
+                    out.add(g);
+                  }
+                }
+                Navigator.of(context).pop(out);
               }
-              Navigator.of(context).pop(out);
-            }
-          : () => Navigator.of(context)
-              .pushNamed(AppRoutes.addClothes)
-              .then((_) => _load()),
-      body: RefreshIndicator(
-        color: AppTheme.brand,
-        onRefresh: _load,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: _buildWardrobeSlivers(),
-        ),
+            : (_multiSelectMode ? _onWardrobeBulkDeleteTap : null),
+        rightAction: !widget.pickerMode && !_multiSelectMode
+            ? TextButton(
+                onPressed: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.addClothes)
+                    .then((_) => _load()),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(Icons.add, size: 20, color: AppTheme.brand),
+                    SizedBox(width: 4),
+                    Text(
+                      '添加衣物',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.brand,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : null,
+        body: widget.pickerMode
+            ? listScroll
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Material(
+                    color: Colors.white,
+                    child: TabBar(
+                      controller: _categoryTabController!,
+                      onTap: _onWardrobeCategoryTabTapped,
+                      isScrollable: true,
+                      labelColor: AppTheme.brand,
+                      unselectedLabelColor: AppTheme.gray7,
+                      indicatorColor: AppTheme.brand,
+                      dividerColor: Colors.transparent,
+                      labelStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      unselectedLabelStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      tabs: kGarmentCategories
+                          .map((String s) => Tab(text: s))
+                          .toList(),
+                    ),
+                  ),
+                  Expanded(child: listScroll),
+                ],
+              ),
       ),
     );
   }
 
-  static const int _kWardrobeThumbMemCacheWidth = 360;
+  /// 与 [kGarmentListThumbMaxLongEdge] 同档；兼顾 2～3x 屏两列网格清晰度与内存。
+  static const int _kWardrobeThumbMemCacheWidth = 540;
 
   static const SliverGridDelegate _kWardrobeGridDelegate =
       SliverGridDelegateWithFixedCrossAxisCount(
@@ -3471,7 +3822,7 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
               child: Text(
                 widget.initialCategory == null ||
                         widget.initialCategory!.isEmpty
-                    ? '还没有衣物。点击右上角「添加」上传原图并保存。'
+                    ? '还没有衣物。点击右上角「添加衣物」上传原图并保存。'
                     : '该分类下暂无衣物。',
                 style: const TextStyle(
                   fontSize: 13,
@@ -3598,16 +3949,19 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
     if (widget.pickerMode) {
       return _buildPickerGridItem(g);
     }
+    if (_multiSelectMode) {
+      return _buildBrowseMultiSelectGridItem(g);
+    }
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: () => _openDetail(g),
       onLongPress: () {
-        Navigator.of(context)
-            .pushNamed(
-              AppRoutes.addClothes,
-              arguments: AddClothesRouteArgs(editingGarment: g),
-            )
-            .then((_) => _load());
+        setState(() {
+          _multiSelectMode = true;
+          _bulkSelectedIds
+            ..clear()
+            ..add(g.id);
+        });
       },
       child: SurfaceCard(
         padding: const EdgeInsets.all(8),
@@ -3618,13 +3972,15 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: ColoredBox(
-                  color: AppTheme.gray2,
-                  child: GarmentSignedImage(
-                    imagePath: g.listDisplayImagePath,
-                    fit: BoxFit.cover,
-                    alignment: Alignment.center,
-                    memCacheWidth: _kWardrobeThumbMemCacheWidth,
-                    contentTrim: true,
+                  color: Colors.white,
+                  child: SizedBox.expand(
+                    child: GarmentSignedImage(
+                      imagePath: g.listDisplayImagePath,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.center,
+                      memCacheWidth: _kWardrobeThumbMemCacheWidth,
+                      filterQuality: FilterQuality.high,
+                    ),
                   ),
                 ),
               ),
@@ -3645,6 +4001,103 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
           ],
         ),
       ),
+    );
+  }
+
+  /// 浏览模式多选：点击卡片切换选中；右上角为「删除」。
+  Widget _buildBrowseMultiSelectGridItem(Garment g) {
+    final bool on = _bulkSelectedIds.contains(g.id);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned.fill(
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                setState(() {
+                  if (on) {
+                    _bulkSelectedIds.remove(g.id);
+                  } else {
+                    _bulkSelectedIds.add(g.id);
+                  }
+                });
+              },
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: on ? AppTheme.brand : AppTheme.gray3,
+                    width: on ? 2 : 1,
+                  ),
+                  boxShadow: const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x0A000000),
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: ColoredBox(
+                          color: Colors.white,
+                          child: SizedBox.expand(
+                            child: GarmentSignedImage(
+                              imagePath: g.listDisplayImagePath,
+                              fit: BoxFit.contain,
+                              alignment: Alignment.center,
+                              memCacheWidth: _kWardrobeThumbMemCacheWidth,
+                              filterQuality: FilterQuality.high,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      g.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.gray10,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    _wardrobeCardTagChips(g),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Center(
+                child: Icon(
+                  on ? Icons.check_box : Icons.check_box_outline_blank,
+                  color: on ? AppTheme.brand : AppTheme.gray6,
+                  size: 26,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -3682,13 +4135,16 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage> {
                     Expanded(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Center(
-                          child: GarmentSignedImage(
-                            imagePath: g.listDisplayImagePath,
-                            fit: BoxFit.contain,
-                            alignment: Alignment.center,
-                            memCacheWidth: _kWardrobeThumbMemCacheWidth,
-                            contentTrim: true,
+                        child: ColoredBox(
+                          color: Colors.white,
+                          child: SizedBox.expand(
+                            child: GarmentSignedImage(
+                              imagePath: g.listDisplayImagePath,
+                              fit: BoxFit.contain,
+                              alignment: Alignment.center,
+                              memCacheWidth: _kWardrobeThumbMemCacheWidth,
+                              filterQuality: FilterQuality.high,
+                            ),
                           ),
                         ),
                       ),
@@ -4118,7 +4574,7 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
     final Garment? g = _garment;
     if (g != null) {
       final String? path = g.displayImagePath;
-      return SurfaceCard(
+    return SurfaceCard(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: path != null && path.isNotEmpty
@@ -4154,17 +4610,17 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
 
     return SurfaceCard(
       child: Container(
-        width: double.infinity,
-        height: 280,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: const LinearGradient(
-            colors: <Color>[Color(0xFFF8F9FA), Color(0xFFE8F0FE)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        alignment: Alignment.center,
+            width: double.infinity,
+            height: 280,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: const LinearGradient(
+                colors: <Color>[Color(0xFFF8F9FA), Color(0xFFE8F0FE)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            alignment: Alignment.center,
         padding: const EdgeInsets.all(24),
         child: const Text(
           '暂无原图\n请从添加页上传一张原图',
@@ -4189,7 +4645,7 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
+              children: <Widget>[
           const Text(
             '原图',
             style: TextStyle(
@@ -4230,8 +4686,8 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
                             alignment: Alignment.center,
                             memCacheWidth: _kOriginalPreviewMemWidth,
                             filterQuality: FilterQuality.low,
-                          ),
-                          Positioned(
+                ),
+                Positioned(
                             right: 4,
                             bottom: 4,
                             child: DecoratedBox(
@@ -4242,8 +4698,8 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
                               child: const Padding(
                                 padding: EdgeInsets.symmetric(
                                   horizontal: 8,
-                                  vertical: 4,
-                                ),
+                        vertical: 4,
+                      ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: <Widget>[
@@ -4262,13 +4718,13 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
                                       ),
                                     ),
                                   ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
                     ),
+                  ),
+                ),
+              ],
+            ),
+          ),
                   ),
                 ),
               );
@@ -4286,7 +4742,7 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
+              children: <Widget>[
             Row(
               children: <Widget>[
                 Expanded(
@@ -4309,7 +4765,7 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
             ),
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(
+                        child: Text(
                 g.isWearable
                     ? '可参与默认穿搭候选'
                     : '待清洗或送洗中：默认不参与穿搭候选',
@@ -4404,11 +4860,11 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
                   ),
                 ),
               ],
-            ),
-          ],
-        ),
-      );
-    }
+          ),
+        ],
+      ),
+    );
+  }
 
     return SurfaceCard(
       padding: const EdgeInsets.all(20),
@@ -4649,7 +5105,7 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
       <String, String>{
         'day': '15',
         'month': '4月',
-        'scene': '通勤职场穿搭',
+        'scene': '通勤穿搭',
         'match': '搭配：西裤 + 皮鞋 + 风衣',
       },
       <String, String>{
@@ -4789,10 +5245,10 @@ class _ClothesDetailPageState extends State<ClothesDetailPage> {
                         return;
                       }
                       showFitGenieToast(context, '已删除', success: true);
-                      Navigator.of(context).pushNamedAndRemoveUntil(
-                        AppRoutes.wardrobeHome,
-                        (Route<dynamic> route) => false,
-                      );
+                  Navigator.of(context).pushNamedAndRemoveUntil(
+                    AppRoutes.wardrobeHome,
+                    (Route<dynamic> route) => false,
+                  );
                     } catch (e) {
                       if (mounted) {
                         showFitGenieToast(context, '删除失败：$e');
@@ -4953,7 +5409,7 @@ class _GarmentTagLabeledBlock extends StatelessWidget {
     final Widget body = tags.isEmpty
         ? const Text(
             '未选择',
-            style: TextStyle(
+          style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
               color: AppTheme.gray7,

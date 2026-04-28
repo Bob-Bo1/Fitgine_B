@@ -230,6 +230,8 @@ class _OutfitGenerateInputPageState extends State<OutfitGenerateInputPage> {
       return;
     }
 
+    final OutfitRecommendationCancelToken cancelToken =
+        OutfitRecommendationCancelToken();
     final GarmentRepository garmentRepo = GarmentRepository();
     await runWithBlockingLoading(
       context,
@@ -240,7 +242,7 @@ class _OutfitGenerateInputPageState extends State<OutfitGenerateInputPage> {
           listViewOnly: true,
           limit: kOutfitWardrobeMaxItems,
         );
-        if (!mounted) {
+        if (!mounted || cancelToken.isCancelled) {
           return;
         }
         final List<Garment> wearable =
@@ -253,8 +255,21 @@ class _OutfitGenerateInputPageState extends State<OutfitGenerateInputPage> {
           );
           return;
         }
+        final List<Garment> lockedRows = <Garment>[];
+        for (final List<Garment> batch in _locks.values) {
+          lockedRows.addAll(batch);
+        }
+        final List<Garment> wardrobeForPayload = lockedRows.isEmpty
+            ? wearable
+            : mergeLockedGarmentsIntoWardrobe(
+                wearable,
+                lockedPicks: lockedRows,
+              );
         final String city = await _cityStore.getSelectedCity();
         final profile = await ProfileRepository().fetchCurrentProfile();
+        if (!mounted || cancelToken.isCancelled) {
+          return;
+        }
         final WeatherSnapshot? w = WeatherSnapshotCache.lastSuccess;
         final List<String> sceneList = _scenes.toList()..sort();
         final String primary = sceneList.first;
@@ -270,20 +285,24 @@ class _OutfitGenerateInputPageState extends State<OutfitGenerateInputPage> {
           scene: primary,
           slotCategories: _slotOn,
           filterLabels: <String>{},
-          wardrobe: wearable,
+          wardrobe: wardrobeForPayload,
           profile: profile,
           weather: w,
           city: city,
           scenes: sceneList,
           outfitDate: od,
           lockedGarmentIdsByCategory: locked.isEmpty ? null : locked,
+          memberLabel: _selectedMemberName(),
         );
         final CozeOutfitRecommendationService svc = CozeOutfitRecommendationService();
-        final recResult = await svc.run(payload);
-        if (!mounted) {
+        final recResult = await svc.run(payload, cancelToken: cancelToken);
+        if (!mounted || cancelToken.isCancelled) {
           return;
         }
         if (!recResult.ok || recResult.outfit == null) {
+          if (cancelToken.isCancelled) {
+            return;
+          }
           showFitGenieToast(
             context,
             recResult.error ?? '推荐未返回有效结果',
@@ -293,7 +312,7 @@ class _OutfitGenerateInputPageState extends State<OutfitGenerateInputPage> {
         }
         final OutfitBlock ob = recResult.outfit!;
         final List<Garment> found = await garmentRepo.listByIds(ob.garmentIds);
-        if (!mounted) {
+        if (!mounted || cancelToken.isCancelled) {
           return;
         }
         final Map<String, Garment> byId = <String, Garment>{
@@ -324,29 +343,42 @@ class _OutfitGenerateInputPageState extends State<OutfitGenerateInputPage> {
           selectedDayIndex: _dayIndex,
           reason: reason0,
           recommendedGarments: ordered,
+          outfitMeta: recResult.outfitMeta,
         );
+        String? outfitHistoryId;
         if (SupabaseCredentials.isConfigured) {
           try {
-            final OutfitHistoryRepository historyRepo = OutfitHistoryRepository();
+            final OutfitHistoryRepository historyRepo =
+                OutfitHistoryRepository();
             final String note = _outfitHistoryNoteForBlock(ob);
             final String t = (ob.title != null && ob.title!.trim().isNotEmpty)
                 ? ob.title!.trim()
                 : '$primary 搭配';
-            await historyRepo.addSample(
+            outfitHistoryId = await historyRepo.insertOutfit(
               title: t,
               emoji: '👔',
               note: note,
+              scene: primary,
+              garmentIds: ob.garmentIds,
+              outfitMeta: recResult.outfitMeta,
+              reason: reason0,
             );
           } catch (_) {}
         }
         if (!mounted) {
           return;
         }
-        await Navigator.of(context).pushReplacementNamed(
+        // 使用 push 保留「生成前选择」页在栈中，结果页返回时可继续改条件再生成。
+        await Navigator.of(context).pushNamed(
           AppRoutes.matchingCreate,
-          arguments: MatchingCreateRouteArgs(fromOutfitInput: snap),
+          arguments: MatchingCreateRouteArgs(
+            fromOutfitInput: snap,
+            outfitHistoryId: outfitHistoryId,
+          ),
         );
       },
+      cancelLabel: '取消',
+      onCancelRequested: cancelToken.cancel,
     );
   }
 
@@ -772,7 +804,8 @@ class _OutfitGenerateInputPageState extends State<OutfitGenerateInputPage> {
             ? const ColoredBox(color: AppTheme.gray2)
             : GarmentSignedImage(
                 imagePath: g.listDisplayImagePath,
-                memCacheWidth: 200,
+                memCacheWidth: 300,
+                filterQuality: FilterQuality.high,
               ),
       ),
     );

@@ -52,7 +52,7 @@ class Garment {
   /// 主图（抠图/展示优化）；为空时列表与详情大图使用 [imagePath]。
   final String? imagePathMaster;
 
-  /// 列表网格专用小图（JPEG）；为空时 [listDisplayImagePath] 回退到主图/原图。
+  /// 独立缩略图（JPEG，上传时生成）。UI 中衣帽库/穿搭等与详情已统一用 [displayImagePath]，本字段可仍用于占库或他处。
   final String? imagePathThumb;
 
   final DateTime? createdAt;
@@ -66,11 +66,11 @@ class Garment {
     return f.isEmpty ? null : f;
   }
 
-  /// 详情/编辑顶部大图：主图优先，否则原图（**不用**列表缩略）。
+  /// 详情/编辑顶部大图：主图优先，否则原图。
   String? get displayImagePath => imagePathMaster ?? imagePath;
 
-  /// 衣帽库网格、穿搭小图等：优先缩略，否则与 [displayImagePath] 一致。
-  String? get listDisplayImagePath => imagePathThumb ?? imagePathMaster ?? imagePath;
+  /// 衣帽库网格、穿搭小图等：与 [displayImagePath] **同一路径**，与详情共用签名 URL 与 [CachedNetworkImage] 缓存。
+  String? get listDisplayImagePath => displayImagePath;
 
   /// 是否可作为默认穿搭候选（待清洗/送洗中排除）。
   bool get isWearable => washStatus == kWearableWashStatus;

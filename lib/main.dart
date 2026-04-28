@@ -6,6 +6,7 @@ import 'core/ai/dashscope_credentials.dart';
 import 'core/ai/recognition_credentials.dart';
 import 'core/ai/outfit_recommendation_credentials.dart';
 import 'core/ai/recognition_runtime_cache.dart';
+import 'core/ai/virtual_tryon_credentials.dart';
 import 'core/ai/weather_credentials.dart';
 import 'core/supabase/supabase_init.dart';
 
@@ -15,6 +16,7 @@ Future<void> main() async {
   await DashScopeCredentials.preloadRuntimeSecrets();
   await WeatherCredentials.preloadRuntimeSecrets();
   await OutfitRecommendationCredentials.preloadRuntimeSecrets();
+  await VirtualTryonCredentials.preloadRuntimeSecrets();
   if (kDebugMode) {
     debugPrint(
       '[FitGenie] RECOGNITION_API_KEY 有效长度: ${RecognitionCredentials.effectiveApiKey.length} '
@@ -42,6 +44,9 @@ Future<void> main() async {
         'apiKeyLen=${OutfitRecommendationCredentials.effectiveApiKey.length}',
       );
     }
+    debugPrint(
+      '[FitGenie] VIRTUAL_TRYON isConfigured=${VirtualTryonCredentials.isConfigured}',
+    );
     debugPrint(
       '[FitGenie] DASHSCOPE_API_KEY 有效长度: ${DashScopeCredentials.effectiveApiKey.length}',
     );

@@ -223,6 +223,19 @@ class GarmentRepository {
         );
   }
 
+  /// 已登录会话从 [kGarmentImageBucket] 下载对象（虚拟试穿：避免 Coze 服务器拉 Supabase 外链超时）。
+  Future<Uint8List> downloadGarmentStorageObject(String storagePath) async {
+    final SupabaseClient? c = _client;
+    if (c == null) {
+      throw StateError('Supabase not configured');
+    }
+    final String key = storagePath.trim();
+    if (key.isEmpty) {
+      throw StateError('Empty storage path');
+    }
+    return c.storage.from(kGarmentImageBucket).download(key);
+  }
+
   /// 供「仅手动清除」时配合磁盘图片缓存使用。
   static void clearSignedUrlMemoryCache() {
     _garmentSignedUrlMemoryCache.clear();

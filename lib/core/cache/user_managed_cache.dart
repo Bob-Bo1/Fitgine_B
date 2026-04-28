@@ -39,6 +39,15 @@ class FitgenieImageCache extends CacheManager with ImageCacheManager {
 
   static FitgenieImageCache get manager => _instance;
 
+  /// 与 Supabase 签名 URL 解耦的磁盘缓存键（路径级），避免杀进程后 URL 刷新导致整表重下。
+  static String cacheKeyGarmentImagePath(String storagePath) {
+    return 'garment-img:${storagePath.trim()}';
+  }
+
+  static String cacheKeyOutfitTryonPath(String storagePath) {
+    return 'outfit-tryon:${storagePath.trim()}';
+  }
+
   static Future<void> clearAll() async {
     try {
       await manager.emptyCache();

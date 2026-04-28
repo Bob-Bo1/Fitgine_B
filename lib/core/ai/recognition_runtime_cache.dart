@@ -12,6 +12,8 @@ class RecognitionRuntimeCache {
   static const Set<String> _outfitKeys = <String>{
     'OUTFIT_RECOMMENDATION_ENDPOINT',
     'OUTFIT_RECOMMENDATION_API_KEY',
+    'VIRTUAL_TRYON_COZE_URL',
+    'VIRTUAL_TRYON_API_KEY',
   };
 
   static Map<String, dynamic>? _map;

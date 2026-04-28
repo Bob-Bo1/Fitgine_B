@@ -859,6 +859,12 @@ class _FamilyManagePageState extends State<FamilyManagePage> {
                         _householdAvatarSignedUrl!.isNotEmpty
                     ? CachedNetworkImage(
                         imageUrl: _householdAvatarSignedUrl!,
+                        cacheKey:
+                            (_householdAvatarStoragePath != null &&
+                                    _householdAvatarStoragePath!.trim().isNotEmpty)
+                                ? 'household-media:'
+                                    '${_householdAvatarStoragePath!.trim()}'
+                                : null,
                         fit: BoxFit.cover,
                         cacheManager: FitgenieImageCache.manager,
                         placeholder: (BuildContext c, String url) {
@@ -1281,7 +1287,7 @@ class _FamilyDetailPageState extends State<FamilyDetailPage> {
   late final TextEditingController _nameController;
   late final TextEditingController _heightController;
   late final TextEditingController _weightController;
-  final Set<String> _styles = <String>{'简约', '商务'};
+  final Set<String> _styles = <String>{'休闲', '通勤'};
   late String _permission;
   String _avatarEmoji = '👤';
   String? _avatarFilePath;

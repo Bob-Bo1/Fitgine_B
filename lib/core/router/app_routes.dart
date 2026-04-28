@@ -9,9 +9,14 @@ import '../../features/auth/auth_pages.dart';
 import '../../features/family/family_onboarding_page.dart';
 import '../../features/family/family_pages.dart';
 import '../../features/family/member_profile_setup_page.dart';
+import '../../features/outfit/outfit_detail_page.dart';
+import '../../features/outfit/outfit_edit_page.dart';
 import '../../features/outfit/outfit_generate_input_page.dart';
+import '../../features/outfit/outfit_history_page.dart';
+import '../../features/outfit/outfit_library_page.dart';
 import '../../features/outfit/outfit_pages.dart';
 import '../../features/outfit/outfit_route_args.dart';
+import '../../features/outfit/try_on_page.dart';
 import '../../features/wardrobe/garment_taxonomy_editor_page.dart';
 import '../../features/wardrobe/wardrobe_library_route_args.dart';
 import '../../features/wardrobe/wardrobe_pages.dart';
@@ -25,6 +30,10 @@ class AppRoutes {
   static const String outfitGenerateInput = '/outfit-generate';
   static const String familyManage = '/family-manage';
   static const String wardrobeLibrary = '/wardrobe-library';
+  static const String outfitLibrary = '/outfit-library';
+  static const String outfitHistory = '/outfit-history';
+  static const String outfitDetail = '/outfit-detail';
+  static const String outfitEdit = '/outfit-edit';
   static const String clothesDetail = '/clothes-detail';
   static const String familyDetail = '/family-detail';
   /// 家庭成员只读预览，右上角「编辑」进入 [FamilyDetailPage]。
@@ -130,6 +139,34 @@ class AppRoutes {
           settings: settings,
           builder: (_) => const FamilyManagePage(),
         );
+      case outfitLibrary:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const OutfitLibraryPage(),
+        );
+      case outfitHistory:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const OutfitHistoryPage(),
+        );
+      case outfitDetail: {
+        final Object? a = settings.arguments;
+        final OutfitDetailRouteArgs? args =
+            a is OutfitDetailRouteArgs ? a : null;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => OutfitDetailPage(routeArgs: args),
+        );
+      }
+      case outfitEdit: {
+        final Object? a = settings.arguments;
+        final OutfitEditRouteArgs? args =
+            a is OutfitEditRouteArgs ? a : null;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => OutfitEditPage(routeArgs: args),
+        );
+      }
       case wardrobeLibrary: {
         final Object? libArgs = settings.arguments;
         if (libArgs is WardrobeLibraryRouteArgs) {
@@ -182,7 +219,11 @@ class AppRoutes {
         return MaterialPageRoute<void>(
           fullscreenDialog: true,
           settings: settings,
-          builder: (_) => const TryOnPage(),
+          builder: (_) {
+            final Object? a = settings.arguments;
+            final TryOnRouteArgs? args = a is TryOnRouteArgs ? a : null;
+            return TryOnPage(routeArgs: args);
+          },
         );
       case garmentTaxonomy:
         return MaterialPageRoute<void>(
