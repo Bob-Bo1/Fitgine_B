@@ -28,10 +28,12 @@ class WeatherSnapshot {
   const WeatherSnapshot({
     this.locationLabel,
     this.currentTempC,
+    this.feelsLikeTempC,
     this.conditionText,
     this.conditionEmoji,
     this.humidityPercent,
     this.windText,
+    this.rainTimeHint,
     this.daily = const <WeatherDailyItem>[],
     this.temperatureForAi,
     this.weatherSummaryForAi,
@@ -40,14 +42,123 @@ class WeatherSnapshot {
 
   final String? locationLabel;
   final double? currentTempC;
+  final double? feelsLikeTempC;
   final String? conditionText;
   final String? conditionEmoji;
   final int? humidityPercent;
   final String? windText;
+  /// 降雨时段提示（如“17:00后有雨”），由工作流返回时优先展示。
+  final String? rainTimeHint;
   final List<WeatherDailyItem> daily;
   final double? temperatureForAi;
   final String? weatherSummaryForAi;
   final String? insightText;
+
+  String get _todayWeatherBrief {
+    final String? cond = conditionText?.trim();
+    final double? t = currentTempC ?? temperatureForAi;
+    final String core;
+    if (t != null && cond != null && cond.isNotEmpty) {
+      core = '今日${t.round()}℃，$cond';
+    } else if (t != null) {
+      core = '今日${t.round()}℃';
+    } else if (cond != null && cond.isNotEmpty) {
+      core = '今日$cond';
+    } else {
+      core = '今日天气暂无详细数据';
+    }
+    final String? feel = _feelsLikeText;
+    final String? rain = _rainTimeText;
+    if (feel != null && rain != null) {
+      return '$core，$feel，$rain';
+    }
+    if (feel != null) {
+      return '$core，$feel';
+    }
+    if (rain != null) {
+      return '$core，$rain';
+    }
+    return core;
+  }
+
+  String? get _feelsLikeText {
+    final double? f = feelsLikeTempC;
+    if (f == null) {
+      return null;
+    }
+    return '体感约${f.round()}℃';
+  }
+
+  String? get _rainTimeText {
+    final String? fromApi = rainTimeHint?.trim();
+    if (fromApi != null && fromApi.isNotEmpty) {
+      return fromApi;
+    }
+    if (_rainLikely) {
+      return '今日有降雨可能';
+    }
+    return null;
+  }
+
+  bool get _rainLikely {
+    final String cond = (conditionText ?? '').toLowerCase();
+    const List<String> rainKeys = <String>[
+      '雨',
+      '雷',
+      '阵雨',
+      '暴雨',
+      'rain',
+      'shower',
+      'storm',
+      'thunder',
+      'drizzle',
+    ];
+    for (final String k in rainKeys) {
+      if (cond.contains(k)) {
+        return true;
+      }
+    }
+    if (daily.isNotEmpty) {
+      final String icon = daily.first.iconEmoji;
+      if (icon.contains('🌧') ||
+          icon.contains('⛈') ||
+          icon.contains('🌦') ||
+          icon.contains('🌩')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String get todayWeatherLine => _todayWeatherBrief;
+
+  String get todayOutfitAdviceLine {
+    final String? rainAt = _rainTimeText;
+    if (_rainLikely) {
+      if (rainAt != null && rainAt.isNotEmpty) {
+        return '建议优先防水外套或可叠穿薄外套，$rainAt，鞋子尽量防滑防泼水。';
+      }
+      return '建议优先防水外套或可叠穿薄外套，鞋子尽量防滑防泼水。';
+    }
+    final double? t = currentTempC ?? temperatureForAi;
+    if (t == null) {
+      return '建议按体感选择可增减层次的搭配，优先分层穿法。';
+    }
+    if (t < 12) {
+      return '体感偏冷，建议针织打底 + 保暖外套。';
+    }
+    if (t < 20) {
+      return '温差可能偏大，建议长袖内搭 + 轻薄外套。';
+    }
+    if (t < 27) {
+      return '体感舒适，建议单穿或薄外搭。';
+    }
+    return '天气偏热，建议透气短袖，并注意防晒。';
+  }
+
+  String get todayOutfitReminderLine {
+    return '$todayWeatherLine，$todayOutfitAdviceLine';
+  }
 
   /// 与穿搭推荐工作流（develope.md 3.2.2）入参对齐；调用时再补 `user_id`。
   Map<String, Object?> recommendationWorkflowInputs(String scene) {
@@ -89,10 +200,12 @@ class WeatherSnapshot {
     return WeatherSnapshot(
       locationLabel: '定位未开启',
       currentTempC: 18,
+      feelsLikeTempC: 17,
       conditionText: '晴朗',
       conditionEmoji: '☀️',
       humidityPercent: 45,
       windText: '微风 2级',
+      rainTimeHint: null,
       daily: const <WeatherDailyItem>[
         WeatherDailyItem(
           dayLabel: '明天',
@@ -138,10 +251,24 @@ class WeatherSnapshot {
     return WeatherSnapshot(
       locationLabel: _nullableString(json['location_label'] ?? json['locationLabel']),
       currentTempC: _nullableDouble(json['current_temp_c'] ?? json['currentTempC']),
+      feelsLikeTempC: _nullableDouble(
+        json['feels_like_temp_c'] ??
+            json['feelsLikeTempC'] ??
+            json['apparent_temp_c'] ??
+            json['apparentTempC'],
+      ),
       conditionText: _nullableString(json['condition_text'] ?? json['conditionText']),
       conditionEmoji: _nullableString(json['condition_emoji'] ?? json['conditionEmoji']),
       humidityPercent: _coerceOptionalInt(json['humidity_percent'] ?? json['humidityPercent']),
       windText: _coerceOptionalString(json['wind_text'] ?? json['windText']),
+      rainTimeHint: _coerceOptionalString(
+        json['rain_time_hint'] ??
+            json['rainTimeHint'] ??
+            json['rain_window'] ??
+            json['rainWindow'] ??
+            json['rain_time'] ??
+            json['rainTime'],
+      ),
       daily: daily,
       temperatureForAi:
           _nullableDouble(json['temperature_for_ai'] ?? json['temperatureForAi']),
@@ -208,6 +335,10 @@ class WeatherSnapshot {
 bool _looksLikeWeatherPayload(Map<String, dynamic> m) {
   return m.containsKey('current_temp_c') ||
       m.containsKey('currentTempC') ||
+      m.containsKey('feels_like_temp_c') ||
+      m.containsKey('feelsLikeTempC') ||
+      m.containsKey('rain_time_hint') ||
+      m.containsKey('rainTimeHint') ||
       m.containsKey('weather_summary_for_ai') ||
       m.containsKey('weatherSummaryForAi') ||
       m.containsKey('daily');

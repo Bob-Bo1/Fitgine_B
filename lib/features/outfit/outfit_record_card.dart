@@ -550,9 +550,6 @@ class _ExpandableOutfitTagBar extends StatefulWidget {
 }
 
 class _ExpandableOutfitTagBarState extends State<_ExpandableOutfitTagBar> {
-  /// 折叠态统一占位高度，避免「第二行带箭头」与「无箭头/仅一行」卡片总高不一致。
-  static const double _kCollapsedMinHeight = 72;
-
   double _lastMaxWidth = 0;
   bool _expanded = false;
 
@@ -648,20 +645,66 @@ class _ExpandableOutfitTagBarState extends State<_ExpandableOutfitTagBar> {
           ],
         );
 
-        if (_expanded) {
-          return col;
-        }
-        return ConstrainedBox(
-          constraints:
-              const BoxConstraints(minHeight: _kCollapsedMinHeight),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: col,
-          ),
-        );
+        return col;
       },
     );
   }
+}
+
+/// 筛选用：优先 [OutfitMeta.memberLabel]；否则仅当所有相关衣物共用同一成员标签时返回该标签。
+String? outfitRecordPrimaryOwnerLabel(
+  OutfitHistoryRow row,
+  List<Garment> garmentsOrdered,
+) {
+  final String? meta = row.outfitMeta?.memberLabel?.trim();
+  if (meta != null && meta.isNotEmpty) {
+    return meta;
+  }
+  final Set<String> uniq = <String>{};
+  for (final Garment g in garmentsOrdered) {
+    for (final String raw in g.memberLabels) {
+      final String t = raw.trim();
+      if (t.isNotEmpty) {
+        uniq.add(t);
+      }
+    }
+  }
+  if (uniq.length == 1) {
+    return uniq.first;
+  }
+  return null;
+}
+
+/// 卡片底部「归属人」一行：与 [outfitRecordPrimaryOwnerLabel] 一致时即该字符串；
+/// 多种成员标签时并列展示；无则「未标注」。
+String outfitRecordOwnerDisplayLine(
+  OutfitHistoryRow row,
+  List<Garment> garmentsOrdered,
+) {
+  final String? meta = row.outfitMeta?.memberLabel?.trim();
+  if (meta != null && meta.isNotEmpty) {
+    return meta;
+  }
+  final Set<String> uniq = <String>{};
+  for (final Garment g in garmentsOrdered) {
+    for (final String raw in g.memberLabels) {
+      final String t = raw.trim();
+      if (t.isNotEmpty) {
+        uniq.add(t);
+      }
+    }
+  }
+  if (uniq.isEmpty) {
+    return '未标注';
+  }
+  final List<String> sorted = uniq.toList()..sort();
+  if (sorted.length == 1) {
+    return sorted.first;
+  }
+  if (sorted.length <= 3) {
+    return sorted.join('、');
+  }
+  return '${sorted.take(2).join('、')} 等${sorted.length}人';
 }
 
 List<_OutfitTagSpec> _collectOutfitTagSpecs({
@@ -768,9 +811,20 @@ class OutfitRecordCard extends StatelessWidget {
             ),
           ),
           if (tagSpecs.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             _ExpandableOutfitTagBar(specs: tagSpecs),
           ],
+          const SizedBox(height: 6),
+          Text(
+            outfitRecordOwnerDisplayLine(row, garmentsOrdered),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.gray7,
+            ),
+          ),
         ],
       ),
     );

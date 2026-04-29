@@ -1,7 +1,9 @@
 import 'dart:async' show unawaited;
+import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import '../../core/cache/user_managed_cache.dart';
 import '../../core/supabase/supabase_credentials.dart';
@@ -30,6 +32,7 @@ class OutfitTryonSignedImage extends StatefulWidget {
 
 class _OutfitTryonSignedImageState extends State<OutfitTryonSignedImage> {
   String? _url;
+  File? _warmDiskFile;
   bool _loading = true;
   Object? _error;
 
@@ -44,6 +47,7 @@ class _OutfitTryonSignedImageState extends State<OutfitTryonSignedImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.storagePath != widget.storagePath) {
       _url = null;
+      _warmDiskFile = null;
       _error = null;
       _loading = true;
       unawaited(_resolve());
@@ -58,6 +62,26 @@ class _OutfitTryonSignedImageState extends State<OutfitTryonSignedImage> {
       }
       return;
     }
+    final String cacheKey = FitgenieImageCache.cacheKeyOutfitTryonPath(p);
+    try {
+      final FileInfo? warm =
+          await FitgenieImageCache.manager.getFileFromCache(cacheKey);
+      if (!mounted) {
+        return;
+      }
+      if (warm != null && warm.file.existsSync()) {
+        setState(() {
+          _warmDiskFile = warm.file;
+          _loading = false;
+          _error = null;
+        });
+        unawaited(OutfitHistoryRepository().createSignedOutfitTryonUrl(p));
+        return;
+      }
+    } catch (_) {
+      // 走签名 URL。
+    }
+
     try {
       final String signed =
           await OutfitHistoryRepository().createSignedOutfitTryonUrl(p);
@@ -66,6 +90,7 @@ class _OutfitTryonSignedImageState extends State<OutfitTryonSignedImage> {
       }
       setState(() {
         _url = signed;
+        _warmDiskFile = null;
         _loading = false;
         _error = null;
       });
@@ -82,6 +107,39 @@ class _OutfitTryonSignedImageState extends State<OutfitTryonSignedImage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_error != null && _warmDiskFile == null && _url == null) {
+      return _wrap(
+        ColoredBox(
+          color: AppTheme.gray2,
+          child: Center(
+            child: Icon(
+                Icons.broken_image_outlined, color: Colors.grey.shade400),
+          ),
+        ),
+      );
+    }
+    if (_warmDiskFile != null) {
+      return _wrap(
+        ColoredBox(
+          color: AppTheme.gray2,
+          child: SizedBox.expand(
+            child: Image.file(
+              _warmDiskFile!,
+              fit: widget.fit,
+              errorBuilder:
+                  (BuildContext context, Object error, StackTrace? stackTrace) {
+                return Center(
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.grey.shade400,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    }
     if (_loading || _url == null) {
       final Widget inner = ColoredBox(
         color: AppTheme.gray2,
@@ -97,17 +155,6 @@ class _OutfitTryonSignedImageState extends State<OutfitTryonSignedImage> {
         ),
       );
       return _wrap(inner);
-    }
-    if (_error != null) {
-      return _wrap(
-        ColoredBox(
-          color: AppTheme.gray2,
-          child: Center(
-            child: Icon(
-                Icons.broken_image_outlined, color: Colors.grey.shade400),
-          ),
-        ),
-      );
     }
     final Widget img = ColoredBox(
       color: AppTheme.gray2,

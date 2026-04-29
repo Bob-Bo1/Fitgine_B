@@ -38,7 +38,6 @@ class AppRoutes {
   static const String familyDetail = '/family-detail';
   /// 家庭成员只读预览，右上角「编辑」进入 [FamilyDetailPage]。
   static const String familyMemberPreview = '/family-member-preview';
-  static const String memberStat = '/member-stat';
   static const String familyOnboarding = '/family-onboarding';
   static const String memberProfileSetup = '/member-profile-setup';
   static const String tryOn = '/try-on';
@@ -63,7 +62,6 @@ class AppRoutes {
         register: (_) => const RegisterPage(),
         familyManage: (_) => const FamilyManagePage(),
         clothesDetail: (_) => const ClothesDetailPage(),
-        memberStat: (_) => const MemberStatPage(),
         familyOnboarding: (BuildContext ctx) => FamilyOnboardingPage(
               onCompleted: () {
                 if (Navigator.of(ctx).canPop()) {
@@ -210,11 +208,6 @@ class AppRoutes {
           builder: (_) => FamilyDetailPage(args: args),
         );
       }
-      case memberStat:
-        return MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => const MemberStatPage(),
-        );
       case tryOn:
         return MaterialPageRoute<void>(
           fullscreenDialog: true,

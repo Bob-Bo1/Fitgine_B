@@ -14,6 +14,7 @@ class WardrobeHomeSideMenuLayer extends StatelessWidget {
     required this.headerRightLabel,
     required this.onHeaderRightTap,
     required this.onFamilyManage,
+    required this.onTaxonomyManage,
     required this.onClearCache,
     required this.onVersionInfo,
   });
@@ -26,6 +27,7 @@ class WardrobeHomeSideMenuLayer extends StatelessWidget {
   final VoidCallback onHeaderRightTap;
 
   final VoidCallback onFamilyManage;
+  final VoidCallback onTaxonomyManage;
   final VoidCallback onClearCache;
   final VoidCallback onVersionInfo;
 
@@ -120,6 +122,11 @@ class WardrobeHomeSideMenuLayer extends StatelessWidget {
                             icon: Icons.group_outlined,
                             label: '家庭管理',
                             onTap: onFamilyManage,
+                          ),
+                          _MenuRow(
+                            icon: Icons.tune_rounded,
+                            label: '编辑衣物类型 / 关键属性表',
+                            onTap: onTaxonomyManage,
                           ),
                           _MenuRow(
                             icon: Icons.delete_outline_rounded,

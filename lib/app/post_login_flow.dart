@@ -38,9 +38,51 @@ class _PostLoginFlowState extends State<PostLoginFlow> {
     }
   }
 
-  /// 未配置 Supabase 时只读本地并立刻展示；已配置时先 [applyCloudStateToLocalPostLoginPrefs] 再出界面，
-  /// 让换机/清数据后从云端写回 [PostLoginPrefs] 的账号 **不会** 先闪「创建家庭」再跳转。
+  Future<void> _applyCloudAndReconcileStage() async {
+    if (!SupabaseCredentials.isConfigured) {
+      return;
+    }
+    try {
+      await applyCloudStateToLocalPostLoginPrefs();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    final bool ob = await PostLoginPrefs.isFamilyOnboardingCompleted();
+    final bool prof = await PostLoginPrefs.isMemberProfileCompleted();
+    if (!mounted) {
+      return;
+    }
+    final _PostLoginStage next = !ob
+        ? _PostLoginStage.onboarding
+        : !prof
+            ? _PostLoginStage.profileSetup
+            : _PostLoginStage.home;
+    if (next != _stage) {
+      setState(() => _stage = next);
+    }
+  }
+
+  /// 本地已标记「引导 + 资料」均完成时，直接进首页，云端对齐改后台执行，避免每次冷启动白屏转圈。
+  /// 未完成引导时仍先 [applyCloudStateToLocalPostLoginPrefs]，减少错页闪烁（换机场景）。
   Future<void> _loadLocalThenBackgroundCloud() async {
+    final bool ob0 = await PostLoginPrefs.isFamilyOnboardingCompleted();
+    final bool prof0 = await PostLoginPrefs.isMemberProfileCompleted();
+    if (!mounted) {
+      return;
+    }
+
+    if (ob0 && prof0) {
+      setState(() {
+        _setStageFromLocalPrefs(ob0, prof0);
+        _loading = false;
+      });
+      unawaited(_applyCloudAndReconcileStage());
+      return;
+    }
+
     if (SupabaseCredentials.isConfigured) {
       try {
         await applyCloudStateToLocalPostLoginPrefs();

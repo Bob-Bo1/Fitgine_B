@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import '../../core/cache/user_managed_cache.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/wardrobe/garment_image_processing.dart';
 import '../../core/wardrobe/garment_list_thumb_reprocess_cache.dart';
 import '../../core/supabase/supabase_credentials.dart';
@@ -23,10 +26,12 @@ class GarmentSignedImage extends StatefulWidget {
     this.memCacheWidth,
     /// 详情小预览可设 [FilterQuality.low]；全屏查看用 [FilterQuality.high]。
     this.filterQuality = FilterQuality.medium,
-    /// 为 true 时在本地对缩略去透明边 / 与左上同色的白底边，使网格内衣物视觉居中（需一次异步解码）。
-    this.contentTrim = false,
+    /// 为 true 时在本地对缩略去透明边 / 与左上同色的白底边，使衣物在各列表/卡片中视觉更饱满（需一次异步解码）。
+    this.contentTrim = true,
     /// 有宽无高时（如 [SingleChildScrollView] 里按宽完整展示主图）传入可用宽度，配合 [BoxFit.contain] 实现高度随图比例自适应。
     this.layoutWidth,
+    /// 为 true 时加载过程用静态灰底占位，不出现转圈（衣帽库网格等密集列表）。
+    this.quietPlaceholder = false,
   });
 
   final String? imagePath;
@@ -37,6 +42,7 @@ class GarmentSignedImage extends StatefulWidget {
   final FilterQuality filterQuality;
   final bool contentTrim;
   final double? layoutWidth;
+  final bool quietPlaceholder;
 
   @override
   State<GarmentSignedImage> createState() => _GarmentSignedImageState();
@@ -44,6 +50,7 @@ class GarmentSignedImage extends StatefulWidget {
 
 class _GarmentSignedImageState extends State<GarmentSignedImage> {
   String? _url;
+  File? _warmDiskFile;
   bool _loading = true;
   Object? _error;
   Uint8List? _reprocessed;
@@ -62,6 +69,7 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
         oldWidget.contentTrim != widget.contentTrim ||
         oldWidget.layoutWidth != widget.layoutWidth) {
       _url = null;
+      _warmDiskFile = null;
       _error = null;
       _loading = true;
       _reprocessed = null;
@@ -134,6 +142,30 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       }
       return;
     }
+    final String cacheKey = _diskCacheKeyForPath(p);
+
+    // 磁盘已有缩略/原图时立即展示，不必等 Storage 签名（冷启动时签名是主要卡顿来源）。
+    if (!widget.contentTrim) {
+      try {
+        final FileInfo? warm =
+            await FitgenieImageCache.manager.getFileFromCache(cacheKey);
+        if (!mounted) {
+          return;
+        }
+        if (warm != null && warm.file.existsSync()) {
+          setState(() {
+            _warmDiskFile = warm.file;
+            _loading = false;
+            _error = null;
+          });
+          unawaited(GarmentRepository().createSignedImageUrl(p));
+          return;
+        }
+      } catch (_) {
+        // 走下方签名 URL 路径。
+      }
+    }
+
     try {
       final String signed =
           await GarmentRepository().createSignedImageUrl(p);
@@ -145,6 +177,7 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
           trim ? GarmentListThumbReprocessCache.get(p) : null;
       setState(() {
         _url = signed;
+        _warmDiskFile = null;
         _loading = false;
         _error = null;
         if (fromMem != null) {
@@ -199,6 +232,9 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       placeholder: (BuildContext context, String s) {
+        if (widget.quietPlaceholder) {
+          return const ColoredBox(color: AppTheme.gray3);
+        }
         return const Center(
           child: SizedBox(
             width: 28,
@@ -233,9 +269,43 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
     );
   }
 
+  Widget _buildDiskImageFile() {
+    final int? w = widget.memCacheWidth;
+    final Widget img = Image.file(
+      _warmDiskFile!,
+      width: widget.layoutWidth,
+      fit: widget.fit,
+      alignment: widget.alignment,
+      filterQuality: widget.filterQuality,
+      gaplessPlayback: true,
+      cacheWidth: w,
+      cacheHeight: w,
+      errorBuilder:
+          (BuildContext context, Object error, StackTrace? stackTrace) {
+        return Center(
+          child: Icon(
+            Icons.broken_image_outlined,
+            color: Colors.grey.shade400,
+            size: 40,
+          ),
+        );
+      },
+    );
+    if (widget.borderRadius != null) {
+      return ClipRRect(
+        borderRadius: widget.borderRadius!,
+        child: img,
+      );
+    }
+    return img;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
+      if (widget.quietPlaceholder) {
+        return const ColoredBox(color: AppTheme.gray3);
+      }
       return const Center(
         child: SizedBox(
           width: 28,
@@ -244,7 +314,19 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
         ),
       );
     }
-    if (_error != null || _url == null) {
+    if (_error != null && _warmDiskFile == null) {
+      return Center(
+        child: Icon(
+          Icons.broken_image_outlined,
+          color: Colors.grey.shade400,
+          size: 40,
+        ),
+      );
+    }
+    if (!widget.contentTrim && _warmDiskFile != null) {
+      return _buildDiskImageFile();
+    }
+    if (_url == null) {
       return Center(
         child: Icon(
           Icons.broken_image_outlined,
@@ -266,6 +348,9 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       }
       final Uint8List? b = _reprocessed;
       if (b == null) {
+        if (widget.quietPlaceholder) {
+          return const ColoredBox(color: AppTheme.gray3);
+        }
         return const Center(
           child: SizedBox(
             width: 28,

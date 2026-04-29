@@ -401,16 +401,14 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
     );
   }
 
-  String _insightBodyText() {
+  (String weatherLine, String outfitLine) _insightLines() {
     final WeatherSnapshot? s = _weatherSnapshot;
     if (s == null || _weatherLoading) {
-      return '加载中…';
+      return ('天气：加载中…', '搭配：加载中…');
     }
-    final String? t = s.insightText?.trim();
-    if (t != null && t.isNotEmpty) {
-      return t;
-    }
-    return weatherInsightClientFallback(s.currentTempC ?? s.temperatureForAi);
+    final String weatherLine = '天气：${s.todayWeatherLine}';
+    final String outfitLine = '搭配：${s.todayOutfitAdviceLine}';
+    return (weatherLine, outfitLine);
   }
 
   Future<void> _loadCategoryCounts() async {
@@ -496,14 +494,8 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                 _buildInsightBar(),
                 const SizedBox(height: 12),
                 _buildCategoryGrid(),
-                const SizedBox(height: 12),
-                      _buildWardrobeFamilyOutfitStatsEntry(),
-                      const SizedBox(height: 12),
-                      _buildWardrobeFamilyShareEntry(),
-                      if (SupabaseCredentials.isConfigured) const SizedBox(height: 12),
-                      if (SupabaseCredentials.isConfigured) _buildTaxonomyEntry(),
-                    ],
-                  ),
+              ],
+            ),
             ),
           ),
         ],
@@ -533,12 +525,30 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
               onFamilyManage: () {
                 unawaited(_onSideMenuFamilyManage());
               },
+              onTaxonomyManage: () {
+                _closeSideMenu();
+                Navigator.of(context).pushNamed(AppRoutes.garmentTaxonomy);
+              },
               onClearCache: () {
                 unawaited(_onSideMenuClearCache());
               },
               onVersionInfo: _onSideMenuVersionInfo,
             ),
           ),
+        Positioned(
+          right: 14,
+          bottom: 240,
+          child: FloatingActionButton(
+            heroTag: 'wardrobe_add_clothes_fab',
+            backgroundColor: AppTheme.brand,
+            foregroundColor: Colors.white,
+            elevation: 4,
+            onPressed: () => Navigator.of(context)
+                .pushNamed(AppRoutes.addClothes)
+                .then((_) => _reloadWardrobeData()),
+            child: const Icon(Icons.add, size: 30),
+          ),
+        ),
       ],
     );
   }
@@ -700,6 +710,7 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
   }
 
   Widget _buildInsightBar() {
+    final (String, String) lines = _insightLines();
     return SurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
@@ -718,7 +729,12 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _insightBodyText(),
+                  lines.$1,
+                  style: const TextStyle(fontSize: 12, color: AppTheme.gray7),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  lines.$2,
                   style: const TextStyle(fontSize: 12, color: AppTheme.gray7),
                 ),
               ],
@@ -792,10 +808,13 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                     )
                     .then((_) => _reloadWardrobeData());
               },
-              child: SurfaceCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  children: <Widget>[
+              child: SizedBox.expand(
+                child: SurfaceCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.max,
+                      children: <Widget>[
                     Container(
                       width: 44,
                       height: 44,
@@ -836,39 +855,16 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                       ),
                     ),
                   ],
+                    ),
+                  ),
                 ),
               ),
             );
           },
         ),
         const SizedBox(height: 12),
-        TDButton(
-          text: '添加衣物',
-          type: TDButtonType.outline,
-          theme: TDButtonTheme.primary,
-          size: TDButtonSize.large,
-          isBlock: true,
-          iconWidget: const Icon(
-            Icons.add_photo_alternate_outlined,
-            size: 20,
-            color: AppTheme.brand,
-          ),
-          onTap: () => Navigator.of(context)
-              .pushNamed(AppRoutes.addClothes)
-              .then((_) => _reloadWardrobeData()),
-        ),
-        const SizedBox(height: 12),
-        TDButton(
-          text: '穿搭库',
-          type: TDButtonType.outline,
-          theme: TDButtonTheme.primary,
-          size: TDButtonSize.large,
-          isBlock: true,
-          iconWidget: const Icon(
-            Icons.checkroom_outlined,
-            size: 20,
-            color: AppTheme.brand,
-          ),
+        InkWell(
+          borderRadius: BorderRadius.circular(16),
           onTap: () {
             if (!SupabaseCredentials.isConfigured) {
               showFitGenieToast(
@@ -884,179 +880,62 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
             }
             Navigator.of(context).pushNamed(AppRoutes.outfitLibrary);
           },
-        ),
-      ],
-    );
-  }
-
-  /// 自家庭管理页迁入：入口在「添加衣物」按钮下方，行为不变。
-  Widget _buildWardrobeFamilyOutfitStatsEntry() {
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: () => Navigator.of(context).pushNamed(AppRoutes.memberStat),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: AppTheme.primaryGradient,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Row(
-                    children: <Widget>[
-                      Text('📊'),
-                      SizedBox(width: 8),
-                      Text(
-                        '家庭穿搭统计',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
+          child: SizedBox(
+            height: 56,
+              child: SurfaceCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: <Widget>[
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppTheme.brandLight,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.auto_awesome_outlined,
+                      size: 20,
+                      color: AppTheme.brand,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const Text(
+                          '穿搭库',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.gray10,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: Colors.white70),
-              ],
-            ),
-            SizedBox(height: 16),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _WardrobeStatsKpi(value: '42', label: '本月穿搭'),
-                ),
-                Expanded(
-                  child: _WardrobeStatsKpi(value: '8', label: '常用单品'),
-                ),
-                Expanded(
-                  child: _WardrobeStatsKpi(value: '3', label: '风格偏好'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTaxonomyEntry() {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () {
-        Navigator.of(context).pushNamed(AppRoutes.garmentTaxonomy);
-                      },
-                      child: SurfaceCard(
-                        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: <Widget>[
-            const Icon(Icons.tune_rounded, color: AppTheme.brand, size: 22),
-            const SizedBox(width: 12),
-            const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                  Text(
-                    '编辑衣物类型 / 关键属性表',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    '按家庭保存，添加衣物时的候选项',
-                    style: TextStyle(fontSize: 13, color: AppTheme.gray7),
+                        const SizedBox(height: 2),
+                        Text(
+                          '穿搭记录',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.gray7,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.gray6),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildWardrobeFamilyShareEntry() {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () => showFitGenieToast(context, '已打开家庭穿搭方案分享原型'),
-      child: SurfaceCard(
-        padding: const EdgeInsets.all(16),
-        child: const Row(
-                              children: <Widget>[
-            _WardrobeShareIcon(),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    '分享家庭穿搭方案',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    '将搭配方案分享给所有成员',
-                    style: TextStyle(fontSize: 13, color: AppTheme.gray7),
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: AppTheme.gray6),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 与家庭管理页原「家庭穿搭统计」KPI 样式一致（私有组件）。
-class _WardrobeStatsKpi extends StatelessWidget {
-  const _WardrobeStatsKpi({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13, color: Colors.white70),
-        ),
       ],
-    );
-  }
-}
-
-class _WardrobeShareIcon extends StatelessWidget {
-  const _WardrobeShareIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 48,
-      height: 48,
-                                  decoration: BoxDecoration(
-        color: const Color(0xFFFDECEE),
-        borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  alignment: Alignment.center,
-      child: const Text('📤', style: TextStyle(fontSize: 24)),
     );
   }
 }
@@ -3207,6 +3086,15 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage>
     super.initState();
     if (widget.pickerMode) {
       _pickerSelectedIds = Set<String>.from(widget.initialSelectedIds);
+      final List<Garment>? mem = WardrobeListCache.get(
+        widget.initialCategory,
+        false,
+      );
+      if (mem != null) {
+        _garments =
+            filterGarmentsByMemberLabel(mem, widget.memberLabel);
+        _loading = false;
+      }
     } else {
       final int tabI = _indexForInitialCategory(widget.initialCategory);
       _browseCategory = kGarmentCategories[tabI];
@@ -3215,6 +3103,11 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage>
         vsync: this,
         initialIndex: tabI,
       );
+      final List<Garment>? mem = WardrobeListCache.get(_browseCategory, false);
+      if (mem != null) {
+        _garments = List<Garment>.from(mem);
+        _loading = false;
+      }
     }
     unawaited(_bootstrap());
   }
@@ -3980,6 +3873,8 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage>
                       alignment: Alignment.center,
                       memCacheWidth: _kWardrobeThumbMemCacheWidth,
                       filterQuality: FilterQuality.high,
+                      contentTrim: true,
+                      quietPlaceholder: true,
                     ),
                   ),
                 ),
@@ -4056,6 +3951,8 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage>
                               alignment: Alignment.center,
                               memCacheWidth: _kWardrobeThumbMemCacheWidth,
                               filterQuality: FilterQuality.high,
+                              contentTrim: true,
+                              quietPlaceholder: true,
                             ),
                           ),
                         ),
@@ -4144,6 +4041,8 @@ class _WardrobeLibraryPageState extends State<WardrobeLibraryPage>
                               alignment: Alignment.center,
                               memCacheWidth: _kWardrobeThumbMemCacheWidth,
                               filterQuality: FilterQuality.high,
+                              contentTrim: true,
+                              quietPlaceholder: true,
                             ),
                           ),
                         ),
