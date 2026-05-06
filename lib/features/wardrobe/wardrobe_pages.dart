@@ -815,46 +815,46 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                     child: Row(
                       mainAxisSize: MainAxisSize.max,
                       children: <Widget>[
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: item.backgroundColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        item.icon,
-                        style: const TextStyle(fontSize: 22),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text(
-                            item.name,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.gray10,
-                            ),
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: item.backgroundColor,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _categoryCountLabel(item),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.gray7,
-                            ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            item.icon,
+                            style: const TextStyle(fontSize: 22),
                           ),
-                        ],
-                      ),
-                    ),
-                  ],
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                item.name,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.gray10,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _categoryCountLabel(item),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.gray7,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -882,30 +882,31 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
           },
           child: SizedBox(
             height: 56,
-              child: SurfaceCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
+            child: SurfaceCard(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              child: Center(
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppTheme.brandLight,
-                      borderRadius: BorderRadius.circular(12),
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppTheme.brandLight,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.auto_awesome_outlined,
+                        size: 20,
+                        color: AppTheme.brand,
+                      ),
                     ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.auto_awesome_outlined,
-                      size: 20,
-                      color: AppTheme.brand,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
+                    const SizedBox(width: 12),
+                    Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
@@ -929,8 +930,8 @@ class _WardrobeHomePageState extends State<WardrobeHomePage>
                         ),
                       ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
