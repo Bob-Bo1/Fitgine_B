@@ -18,9 +18,6 @@ const Map<String, String> kCategoryShortLabel = <String, String>{
   '配饰': '配饰',
 };
 
-/// 与 [washStatusOptions] 第一项一致，表示可参与默认穿搭候选。
-const String kWearableWashStatus = '可直接穿着';
-
 /// 将识别/旧版大类文案归一到 [kGarmentCategories]。
 String normalizeGarmentCategory(String? raw) {
   final String s = raw?.trim() ?? '';

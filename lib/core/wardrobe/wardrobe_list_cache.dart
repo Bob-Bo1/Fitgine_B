@@ -11,18 +11,17 @@ class WardrobeListCache {
   static final Map<String, _WardrobeListEntry> _map =
       <String, _WardrobeListEntry>{};
 
-  static String _key(String? category, bool onlyWearable) =>
-      '${category ?? 'all'}|${onlyWearable ? '1' : '0'}';
+  static String _key(String? category) => category ?? 'all';
 
-  static String _relativeFile(String userId, String? category, bool onlyWearable) {
+  static String _relativeFile(String userId, String? category) {
     final String cat = category == null || category.isEmpty
         ? 'all'
         : category.replaceAll(RegExp(r'[/\\]'), '_');
-    return 'wardrobe/${userId}_$cat-${onlyWearable ? 1 : 0}.json';
+    return 'wardrobe/${userId}_$cat.json';
   }
 
-  static List<Garment>? get(String? category, bool onlyWearable) {
-    final _WardrobeListEntry? e = _map[_key(category, onlyWearable)];
+  static List<Garment>? get(String? category) {
+    final _WardrobeListEntry? e = _map[_key(category)];
     if (e == null) {
       return null;
     }
@@ -32,10 +31,9 @@ class WardrobeListCache {
   static Future<List<Garment>?> loadPersisted(
     String userId,
     String? category,
-    bool onlyWearable,
   ) async {
     final Map<String, dynamic>? j = await FitgenieDiskCache.readJson(
-      _relativeFile(userId, category, onlyWearable),
+      _relativeFile(userId, category),
     );
     if (j == null) {
       return null;
@@ -69,27 +67,25 @@ class WardrobeListCache {
   /// 仅从磁盘读入时填充会话内存，不重复写盘。
   static void primeMemory(
     String? category,
-    bool onlyWearable,
     List<Garment> garments,
   ) {
-    _map[_key(category, onlyWearable)] = _WardrobeListEntry(
+    _map[_key(category)] = _WardrobeListEntry(
       List<Garment>.from(garments),
     );
   }
 
   static void put(
     String? category,
-    bool onlyWearable,
     List<Garment> garments, {
     String? userId,
   }) {
-    _map[_key(category, onlyWearable)] = _WardrobeListEntry(
+    _map[_key(category)] = _WardrobeListEntry(
       List<Garment>.from(garments),
     );
     if (userId != null && userId.isNotEmpty) {
       unawaited(
         FitgenieDiskCache.writeJson(
-          _relativeFile(userId, category, onlyWearable),
+          _relativeFile(userId, category),
           <String, dynamic>{
             'v': 1,
             'garments': garments.map((Garment g) => g.toJson()).toList(),

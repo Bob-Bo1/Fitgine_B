@@ -1,10 +1,15 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tdesign_flutter/tdesign_flutter.dart';
 
 import '../../core/router/app_routes.dart';
+import '../../core/supabase/supabase_credentials.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/garment.dart';
 import '../../data/models/outfit_history_row.dart';
+import '../../data/repositories/outfit_history_repository.dart';
 import '../../shared/mock/mock_data.dart' show matchingScenes;
 import '../../shared/widgets/fitgenie_ui.dart';
 import '../../shared/widgets/garment_signed_image.dart';
@@ -32,8 +37,13 @@ class _OutfitDetailPageState extends State<OutfitDetailPage> {
     childAspectRatio: 0.66,
   );
 
+  static const Color _wardrobeStarColor = Color(0xFFFFCA28);
+
+  final OutfitHistoryRepository _outfitHistoryRepo = OutfitHistoryRepository();
+
   OutfitHistoryRow? _row;
   List<Garment> _garments = const <Garment>[];
+  bool _inWardrobeLibrary = false;
 
   @override
   void initState() {
@@ -42,7 +52,104 @@ class _OutfitDetailPageState extends State<OutfitDetailPage> {
     if (args != null) {
       _row = args.row;
       _garments = List<Garment>.from(args.garmentsOrdered);
+      _inWardrobeLibrary = _row?.isSaved ?? false;
+      if (SupabaseCredentials.isConfigured) {
+        unawaited(_syncInLibraryFromServer());
+      }
     }
+  }
+
+  Future<void> _syncInLibraryFromServer() async {
+    final OutfitHistoryRow? currentRow = _row;
+    if (currentRow == null) {
+      return;
+    }
+    final String id = currentRow.id.trim();
+    if (id.isEmpty || !SupabaseCredentials.isConfigured) {
+      return;
+    }
+    try {
+      final OutfitHistoryRow? row = await _outfitHistoryRepo.getById(id);
+      if (!mounted || row == null) {
+        return;
+      }
+      bool inLib = row.isSaved;
+      if (!inLib) {
+        final List<String> ids = row.garmentIds.isNotEmpty
+            ? row.garmentIds
+            : _garments.map((Garment g) => g.id).toList();
+        inLib = await _outfitHistoryRepo.anySavedOutfitMatchesGarmentIds(ids);
+      }
+      if (mounted) {
+        setState(() => _inWardrobeLibrary = inLib);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveOutfitToLibrary() async {
+    if (_inWardrobeLibrary) {
+      return;
+    }
+    if (!SupabaseCredentials.isConfigured) {
+      showFitGenieToast(context, '请配置并登录后使用衣帽库', success: false);
+      return;
+    }
+    if (Supabase.instance.client.auth.currentUser == null) {
+      showFitGenieToast(context, '请先登录', success: false);
+      return;
+    }
+    final OutfitHistoryRow? row = _row;
+    if (row == null) {
+      showFitGenieToast(context, '暂无可保存的穿搭', success: false);
+      return;
+    }
+    final String id = row.id.trim();
+    if (id.isEmpty) {
+      showFitGenieToast(context, '暂无可保存的穿搭', success: false);
+      return;
+    }
+    try {
+      await _outfitHistoryRepo.setSaved(id, isSaved: true);
+      if (mounted) {
+        setState(() => _inWardrobeLibrary = true);
+        showFitGenieToast(context, '已加入衣帽库', success: true);
+      }
+    } catch (_) {
+      if (mounted) {
+        showFitGenieToast(context, '保存失败，请重试', success: false);
+      }
+    }
+  }
+
+  Widget _buildWardrobeLibraryMainButton() {
+    if (_inWardrobeLibrary) {
+      return TDButton(
+        text: '已加入衣帽库',
+        size: TDButtonSize.large,
+        isBlock: true,
+        theme: TDButtonTheme.light,
+        type: TDButtonType.fill,
+        iconWidget: const Icon(
+          Icons.star,
+          color: _wardrobeStarColor,
+          size: 22,
+        ),
+        onTap: () {},
+      );
+    }
+    return TDButton(
+      text: '加入衣帽库',
+      size: TDButtonSize.large,
+      isBlock: true,
+      theme: TDButtonTheme.primary,
+      type: TDButtonType.fill,
+      iconWidget: const Icon(
+        Icons.star_border,
+        color: _wardrobeStarColor,
+        size: 22,
+      ),
+      onTap: _saveOutfitToLibrary,
+    );
   }
 
   static String _memberLine(OutfitHistoryRow row, List<Garment> garments) {
@@ -193,6 +300,8 @@ class _OutfitDetailPageState extends State<OutfitDetailPage> {
                 },
               ),
             ),
+            const SizedBox(height: 12),
+            _buildWardrobeLibraryMainButton(),
             const SizedBox(height: 12),
             OutfitMetaDetailPanel(
               outfitMeta: row.outfitMeta,

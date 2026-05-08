@@ -36,6 +36,7 @@ class AppRoutes {
   static const String outfitEdit = '/outfit-edit';
   static const String clothesDetail = '/clothes-detail';
   static const String familyDetail = '/family-detail';
+
   /// 家庭成员只读预览，右上角「编辑」进入 [FamilyDetailPage]。
   static const String familyMemberPreview = '/family-member-preview';
   static const String familyOnboarding = '/family-onboarding';
@@ -47,11 +48,10 @@ class AppRoutes {
   static Object addClothesEditArgs({
     required Garment editingGarment,
     Uint8List? previewImageBytes,
-  }) =>
-      AddClothesRouteArgs(
-        editingGarment: editingGarment,
-        previewImageBytes: previewImageBytes,
-      );
+  }) => AddClothesRouteArgs(
+    editingGarment: editingGarment,
+    previewImageBytes: previewImageBytes,
+  );
 
   /// 注册到 [MaterialApp.routes]，与 [onGenerateRoute] 一致。
   /// 根路径 `/` 由 [MaterialApp.home] 的 [FitGenieAuthGate] 提供，勿重复写入 routes。
@@ -63,154 +63,181 @@ class AppRoutes {
         familyManage: (_) => const FamilyManagePage(),
         clothesDetail: (_) => const ClothesDetailPage(),
         familyOnboarding: (BuildContext ctx) => FamilyOnboardingPage(
-              onCompleted: () {
-                if (Navigator.of(ctx).canPop()) {
-                  Navigator.of(ctx).pop();
-                }
-              },
-            ),
+          onCompleted: () {
+            if (Navigator.of(ctx).canPop()) {
+              Navigator.of(ctx).pop();
+            }
+          },
+        ),
         memberProfileSetup: (BuildContext ctx) => MemberProfileSetupPage(
-              onCompleted: () {
-                if (Navigator.of(ctx).canPop()) {
-                  Navigator.of(ctx).pop();
-                }
-              },
-            ),
+          onCompleted: () {
+            if (Navigator.of(ctx).canPop()) {
+              Navigator.of(ctx).pop();
+            }
+          },
+        ),
       };
+
+  static PageRouteBuilder<T> _noAnimRoute<T>({
+    required WidgetBuilder builder,
+    RouteSettings? settings,
+  }) {
+    return PageRouteBuilder<T>(
+      settings: settings,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+          ) => builder(context),
+    );
+  }
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case wardrobeHome:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => SupabaseCredentials.isConfigured
               ? const FitGenieAuthGate()
               : const WardrobeHomePage(),
         );
       case login:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => const LoginPage(),
         );
       case register:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => const RegisterPage(),
         );
-      case addClothes: {
-        final Object? a = settings.arguments;
-        String? editId;
-        Garment? editingGarment;
-        Uint8List? previewBytes;
-        if (a is AddClothesRouteArgs) {
-          editingGarment = a.editingGarment;
-          previewBytes = a.previewImageBytes;
-          editId = editingGarment.id;
-        } else if (a is String && a.isNotEmpty) {
-          editId = a;
+      case addClothes:
+        {
+          final Object? a = settings.arguments;
+          String? editId;
+          Garment? editingGarment;
+          Uint8List? previewBytes;
+          if (a is AddClothesRouteArgs) {
+            editingGarment = a.editingGarment;
+            previewBytes = a.previewImageBytes;
+            editId = editingGarment.id;
+          } else if (a is String && a.isNotEmpty) {
+            editId = a;
+          }
+          return _noAnimRoute<void>(
+            settings: settings,
+            builder: (_) => AddClothesPage(
+              editingGarmentId: editId,
+              editingGarment: editingGarment,
+              initialPreviewImageBytes: previewBytes,
+            ),
+          );
         }
-        return MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => AddClothesPage(
-            editingGarmentId: editId,
-            editingGarment: editingGarment,
-            initialPreviewImageBytes: previewBytes,
-          ),
-        );
-      }
-      case matchingCreate: {
-        final Object? a = settings.arguments;
-        final MatchingCreateRouteArgs? m =
-            a is MatchingCreateRouteArgs ? a : null;
-        return MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => MatchingCreatePage(routeArgs: m),
-        );
-      }
+      case matchingCreate:
+        {
+          final Object? a = settings.arguments;
+          final MatchingCreateRouteArgs? m = a is MatchingCreateRouteArgs
+              ? a
+              : null;
+          return _noAnimRoute<void>(
+            settings: settings,
+            builder: (_) => MatchingCreatePage(routeArgs: m),
+          );
+        }
       case outfitGenerateInput:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => const OutfitGenerateInputPage(),
         );
       case familyManage:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => const FamilyManagePage(),
         );
       case outfitLibrary:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => const OutfitLibraryPage(),
         );
       case outfitHistory:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => const OutfitHistoryPage(),
         );
-      case outfitDetail: {
-        final Object? a = settings.arguments;
-        final OutfitDetailRouteArgs? args =
-            a is OutfitDetailRouteArgs ? a : null;
-        return MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => OutfitDetailPage(routeArgs: args),
-        );
-      }
-      case outfitEdit: {
-        final Object? a = settings.arguments;
-        final OutfitEditRouteArgs? args =
-            a is OutfitEditRouteArgs ? a : null;
-        return MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => OutfitEditPage(routeArgs: args),
-        );
-      }
-      case wardrobeLibrary: {
-        final Object? libArgs = settings.arguments;
-        if (libArgs is WardrobeLibraryRouteArgs) {
-          return MaterialPageRoute<List<Garment>?>(
+      case outfitDetail:
+        {
+          final Object? a = settings.arguments;
+          final OutfitDetailRouteArgs? args = a is OutfitDetailRouteArgs
+              ? a
+              : null;
+          return _noAnimRoute<void>(
             settings: settings,
-            builder: (_) => WardrobeLibraryPage(
-              initialCategory: libArgs.initialCategory,
-              pickerMode: libArgs.pickerMode,
-              memberLabel: libArgs.memberLabel,
-              initialSelectedIds: libArgs.initialSelectedIds,
-            ),
+            builder: (_) => OutfitDetailPage(routeArgs: args),
           );
         }
-        final String? category =
-            libArgs is String && libArgs.isNotEmpty ? libArgs : null;
-        return MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => WardrobeLibraryPage(initialCategory: category),
-        );
-      }
+      case outfitEdit:
+        {
+          final Object? a = settings.arguments;
+          final OutfitEditRouteArgs? args = a is OutfitEditRouteArgs ? a : null;
+          return _noAnimRoute<void>(
+            settings: settings,
+            builder: (_) => OutfitEditPage(routeArgs: args),
+          );
+        }
+      case wardrobeLibrary:
+        {
+          final Object? libArgs = settings.arguments;
+          if (libArgs is WardrobeLibraryRouteArgs) {
+            return _noAnimRoute<List<Garment>?>(
+              settings: settings,
+              builder: (_) => WardrobeLibraryPage(
+                initialCategory: libArgs.initialCategory,
+                pickerMode: libArgs.pickerMode,
+                memberLabel: libArgs.memberLabel,
+                initialSelectedIds: libArgs.initialSelectedIds,
+              ),
+            );
+          }
+          final String? category = libArgs is String && libArgs.isNotEmpty
+              ? libArgs
+              : null;
+          return _noAnimRoute<void>(
+            settings: settings,
+            builder: (_) => WardrobeLibraryPage(initialCategory: category),
+          );
+        }
       case clothesDetail:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => const ClothesDetailPage(),
         );
-      case familyMemberPreview: {
-        final Object? a = settings.arguments;
-        final FamilyMemberRouteArgs args = a is FamilyMemberRouteArgs
-            ? a
-            : const FamilyMemberRouteArgs(displayName: '成员');
-        return MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => FamilyMemberPreviewPage(args: args),
-        );
-      }
-      case familyDetail: {
-        final Object? a = settings.arguments;
-        final FamilyMemberRouteArgs? args = a is FamilyMemberRouteArgs ? a : null;
-        return MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => FamilyDetailPage(args: args),
-        );
-      }
+      case familyMemberPreview:
+        {
+          final Object? a = settings.arguments;
+          final FamilyMemberRouteArgs args = a is FamilyMemberRouteArgs
+              ? a
+              : const FamilyMemberRouteArgs(displayName: '成员');
+          return _noAnimRoute<void>(
+            settings: settings,
+            builder: (_) => FamilyMemberPreviewPage(args: args),
+          );
+        }
+      case familyDetail:
+        {
+          final Object? a = settings.arguments;
+          final FamilyMemberRouteArgs? args = a is FamilyMemberRouteArgs
+              ? a
+              : null;
+          return _noAnimRoute<void>(
+            settings: settings,
+            builder: (_) => FamilyDetailPage(args: args),
+          );
+        }
       case tryOn:
-        return MaterialPageRoute<void>(
-          fullscreenDialog: true,
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) {
             final Object? a = settings.arguments;
@@ -219,12 +246,12 @@ class AppRoutes {
           },
         );
       case garmentTaxonomy:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => const GarmentTaxonomyEditorPage(),
         );
       case familyOnboarding:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (BuildContext ctx) => FamilyOnboardingPage(
             onCompleted: () {
@@ -235,7 +262,7 @@ class AppRoutes {
           ),
         );
       case memberProfileSetup:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (BuildContext ctx) => MemberProfileSetupPage(
             onCompleted: () {
@@ -246,7 +273,7 @@ class AppRoutes {
           ),
         );
       default:
-        return MaterialPageRoute<void>(
+        return _noAnimRoute<void>(
           settings: settings,
           builder: (_) => SupabaseCredentials.isConfigured
               ? const FitGenieAuthGate()
@@ -269,12 +296,10 @@ class AddClothesRouteArgs {
 
 /// 进入 [ClothesDetailPage]：从衣帽库点击时带上 [listSnapshot]（当前列表行数据），详情先展示再后台 `getById` 补全。
 class ClothesDetailRouteArgs {
-  const ClothesDetailRouteArgs({
-    required this.id,
-    this.listSnapshot,
-  });
+  const ClothesDetailRouteArgs({required this.id, this.listSnapshot});
 
   final String id;
+
   /// 来自列表接口的轻量行；与全量详情可能略有差异，随后台刷新覆盖。
   final Garment? listSnapshot;
 }

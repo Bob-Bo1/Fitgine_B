@@ -55,6 +55,10 @@ class _OutfitEditPageState extends State<OutfitEditPage> {
         ? wl
         : (wl != null && wl.isNotEmpty ? wl : '适中');
     _selectedMembers = _initialMembers(row);
+    // 先合并已选择的成员到选项中，避免第一次打开选择器时只显示"我"
+    _memberPickerOptions = _selectedMembers.isNotEmpty 
+        ? List<String>.from(_selectedMembers) 
+        : <String>['我'];
     _loadMemberOptions();
   }
 

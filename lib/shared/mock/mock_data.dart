@@ -180,7 +180,6 @@ const List<WardrobeCategory> wardrobeCategories = <WardrobeCategory>[
   ),
 ];
 
-/// 添加衣物：颜色预设（可再配 TDInput 补充）。
 const List<String> garmentColorOptions = <String>[
   '黑',
   '白',
@@ -196,7 +195,6 @@ const List<String> garmentColorOptions = <String>[
   '其他',
 ];
 
-/// 添加衣物：材质预设。
 const List<String> garmentMaterialOptions = <String>[
   '棉',
   '麻',
@@ -261,7 +259,6 @@ const List<OutfitHistoryItem> outfitHistory = <OutfitHistoryItem>[
   ),
 ];
 
-/// 智能穿搭可选场景，与添加衣物「风格」`addStyles` 五项一致。
 const Map<String, OutfitSceneCopy> outfitSceneCopy = <String, OutfitSceneCopy>{
   '居家': OutfitSceneCopy(
     reason: '居家场景以舒适、易活动为主，推荐柔软上衣与卫裤/家居裤等组合，避免过紧或难打理单品。',
@@ -385,10 +382,8 @@ const List<BarPoint> weeklyBarPoints = <BarPoint>[
 const List<String> tryOnOutfits = <String>['👔', '👕', '🧥', '🥼'];
 const List<String> addPhotoPlaceholders = <String>['👔', '👕', '🧥'];
 const List<String> addSeasons = <String>['春季', '夏季', '秋季', '冬季'];
-/// 添加/编辑衣物页「风格」候选项（与 Supabase `garments.styles` 存同一套文案）。
 const List<String> addStyles = <String>['居家', '运动', '正式', '通勤', '休闲'];
 
-/// 旧版添加页风格 -> 新版 [addStyles]，用于编辑旧数据与识别结果预填。
 const Map<String, String> kLegacyGarmentStyleToNew = <String, String>{
   '简约': '休闲',
   '商务': '正式',
@@ -397,7 +392,6 @@ const Map<String, String> kLegacyGarmentStyleToNew = <String, String>{
   '休闲': '休闲',
 };
 const List<String> frequencyOptions = <String>['高频', '中频', '低频'];
-const List<String> washStatusOptions = <String>['可直接穿着', '待清洗', '送洗中'];
 const List<String> memberOptions = <String>['全部成员', '爸爸', '妈妈', '女儿'];
 const List<String> homeFilterOptions = <String>[
   '春季',

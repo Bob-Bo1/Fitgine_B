@@ -44,10 +44,9 @@ class TryonImagePersistResult {
 
 class OutfitHistoryRepository {
   OutfitHistoryRepository({SupabaseClient? client})
-      : _client = client ??
-            (SupabaseCredentials.isConfigured
-                ? Supabase.instance.client
-                : null);
+    : _client =
+          client ??
+          (SupabaseCredentials.isConfigured ? Supabase.instance.client : null);
 
   final SupabaseClient? _client;
 
@@ -62,15 +61,10 @@ class OutfitHistoryRepository {
     int limit = 200,
   }) async {
     final SupabaseClient? c = _client;
-    final String? uid = c?.auth.currentUser?.id;
-    if (c == null || uid == null) {
+    if (c == null) {
       return <OutfitHistoryRow>[];
     }
-    dynamic query = c
-        .from('outfit_history')
-        .select()
-        .eq('user_id', uid)
-        .eq('is_saved', true);
+    dynamic query = c.from('outfit_history').select().eq('is_saved', true);
     if (scene != null && scene.isNotEmpty) {
       query = query.eq('scene', scene);
     }
@@ -243,23 +237,22 @@ class OutfitHistoryRepository {
     final String ext = _tryonExtFromResponse(res, trimmedUrl);
     final String contentType = _contentTypeForTryonExt(ext);
     final String path = '$uid/$hid/virtual_tryon.$ext';
-    await c.storage.from(kOutfitTryonBucket).uploadBinary(
+    await c.storage
+        .from(kOutfitTryonBucket)
+        .uploadBinary(
           path,
           bytes,
-          fileOptions: FileOptions(
-            contentType: contentType,
-            upsert: true,
-          ),
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
         );
-    await c.from('outfit_history').update(<String, dynamic>{
-      'virtual_tryon_storage_path': path,
-      'virtual_tryon_image_url': null,
-    }).eq('id', hid).eq('user_id', uid);
+    await c
+        .from('outfit_history')
+        .update(<String, dynamic>{
+          'virtual_tryon_storage_path': path,
+          'virtual_tryon_image_url': null,
+        })
+        .eq('id', hid);
     final String signed = await createSignedOutfitTryonUrl(path);
-    return TryonImagePersistResult(
-      displayImageUrl: signed,
-      imageBytes: bytes,
-    );
+    return TryonImagePersistResult(displayImageUrl: signed, imageBytes: bytes);
   }
 
   Future<OutfitHistoryRow?> getById(String id) async {
@@ -272,7 +265,6 @@ class OutfitHistoryRepository {
         .from('outfit_history')
         .select()
         .eq('id', id.trim())
-        .eq('user_id', uid)
         .maybeSingle();
     if (row == null) {
       return null;
@@ -296,9 +288,7 @@ class OutfitHistoryRepository {
     if (t.isEmpty) {
       return null;
     }
-    final Map<String, dynamic> patch = <String, dynamic>{
-      'title': t,
-    };
+    final Map<String, dynamic> patch = <String, dynamic>{'title': t};
     final String? sc = scene?.trim();
     if (sc != null && sc.isNotEmpty) {
       patch['scene'] = sc;
@@ -306,7 +296,7 @@ class OutfitHistoryRepository {
     if (outfitMeta != null) {
       patch['outfit_meta'] = outfitMeta.toJson();
     }
-    await c.from('outfit_history').update(patch).eq('id', id).eq('user_id', uid);
+    await c.from('outfit_history').update(patch).eq('id', id);
     return getById(id);
   }
 
@@ -316,9 +306,10 @@ class OutfitHistoryRepository {
     if (c == null || uid == null || id.trim().isEmpty) {
       return;
     }
-    await c.from('outfit_history').update(<String, dynamic>{
-      'is_saved': isSaved,
-    }).eq('id', id).eq('user_id', uid);
+    await c
+        .from('outfit_history')
+        .update(<String, dynamic>{'is_saved': isSaved})
+        .eq('id', id);
   }
 
   Future<void> updateVirtualTryonUrl(String id, String? url) async {
@@ -328,9 +319,12 @@ class OutfitHistoryRepository {
       return;
     }
     final String? v = url?.trim();
-    await c.from('outfit_history').update(<String, dynamic>{
-      'virtual_tryon_image_url': (v == null || v.isEmpty) ? null : v,
-    }).eq('id', id).eq('user_id', uid);
+    await c
+        .from('outfit_history')
+        .update(<String, dynamic>{
+          'virtual_tryon_image_url': (v == null || v.isEmpty) ? null : v,
+        })
+        .eq('id', id);
   }
 
   /// 兼容旧调用：无衣物与 meta，仅标题/备注。
@@ -340,12 +334,7 @@ class OutfitHistoryRepository {
     String? note,
     String? scene,
   }) async {
-    await insertOutfit(
-      title: title,
-      emoji: emoji,
-      note: note,
-      scene: scene,
-    );
+    await insertOutfit(title: title, emoji: emoji, note: note, scene: scene);
   }
 }
 

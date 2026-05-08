@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// AI / 后端返回的衣物字段（用于填充添加衣物表单）。
 class GarmentRecognitionResult {
   const GarmentRecognitionResult({
     required this.typeLine,
@@ -14,7 +13,6 @@ class GarmentRecognitionResult {
     this.warmth,
     this.sizeLabel,
     this.frequency,
-    this.washStatus,
     this.color,
     this.material,
     this.confidence,
@@ -22,11 +20,8 @@ class GarmentRecognitionResult {
     this.masterMimeType,
   });
 
-  /// 与现有保存逻辑一致，如：`衣服 - 休闲T恤`（若工作流已返回 [garmentTypeTags] 可逐步弱化）。
   final String typeLine;
-  /// 顶层分类（六类之一），可与 [typeLine] 并存。
   final String? category;
-  /// 工作流返回的短标题；可写入衣帽库 [Garment.name]（见 App 中识别后的保存逻辑）。
   final String? name;
   final List<String> garmentTypeTags;
   final List<String> keyAttributes;
@@ -35,15 +30,10 @@ class GarmentRecognitionResult {
   final double? warmth;
   final String? sizeLabel;
   final String? frequency;
-  final String? washStatus;
   final String? color;
   final String? material;
   final double? confidence;
-
-  /// Coze 阶段 A 生成的主图（抠图/展示优化）；无则仅上传原图。
   final Uint8List? masterImageBytes;
-
-  /// 主图 MIME，如 `image/png`；默认 `image/png`。
   final String? masterMimeType;
 
   factory GarmentRecognitionResult.fromJson(Map<String, dynamic> json) {
@@ -102,7 +92,6 @@ class GarmentRecognitionResult {
       warmth: warmth,
       sizeLabel: _optString(m['size_label'] ?? m['尺寸']),
       frequency: _optString(m['frequency'] ?? m['使用频率']),
-      washStatus: _optString(m['wash_status'] ?? m['清洗状态']),
       color: _optString(m['color'] ?? m['颜色'] ?? m['colour']),
       material: _optString(m['material'] ?? m['材质'] ?? m['面料']),
       confidence: _parseDouble(m['confidence'] ?? m['准确率']),
@@ -122,7 +111,6 @@ class GarmentRecognitionResult {
     return json;
   }
 
-  /// 主图字段有时在响应最外层，与 `data` 并列。
   static void _mergeRootKeys(
     Map<String, dynamic> json,
     Map<String, dynamic> m,

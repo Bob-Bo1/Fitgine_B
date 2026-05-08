@@ -81,10 +81,6 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
   static const Duration _kReprocessTimeout = Duration(seconds: 25);
 
   Future<void> _loadReprocess(String storageKey) async {
-    final String? u = _url;
-    if (u == null || u.isEmpty) {
-      return;
-    }
     final Uint8List? memHit = GarmentListThumbReprocessCache.get(storageKey);
     if (memHit != null) {
       if (mounted) {
@@ -92,15 +88,31 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
           if (widget.imagePath?.trim() == storageKey) {
             _reprocessed = memHit;
             _reprocessFailed = false;
+            _warmDiskFile = null;
           }
         });
       }
       return;
     }
     try {
-      final file = await FitgenieImageCache.manager
-          .getSingleFile(u, key: _diskCacheKeyForPath(storageKey))
-          .timeout(_kReprocessTimeout);
+      // 先尝试直接从缓存获取文件，不需要签名 URL
+      File? file;
+      final String? u = _url;
+      if (u != null && u.isNotEmpty) {
+        file = await FitgenieImageCache.manager
+            .getSingleFile(u, key: _diskCacheKeyForPath(storageKey))
+            .timeout(_kReprocessTimeout);
+      } else {
+        // 如果没有签名 URL，直接尝试从缓存键获取
+        final FileInfo? cached =
+            await FitgenieImageCache.manager.getFileFromCache(
+          _diskCacheKeyForPath(storageKey),
+        );
+        if (cached == null || !cached.file.existsSync()) {
+          return;
+        }
+        file = cached.file;
+      }
       final Uint8List raw = await file.readAsBytes();
       if (!mounted || widget.imagePath?.trim() != storageKey) {
         return;
@@ -114,6 +126,7 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       setState(() {
         _reprocessed = out;
         _reprocessFailed = false;
+        _warmDiskFile = null;
       });
     } on TimeoutException {
       if (mounted) {
@@ -144,6 +157,20 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
     }
     final String cacheKey = _diskCacheKeyForPath(p);
 
+    // 先检查内存缓存中是否有已处理的图片
+    if (widget.contentTrim) {
+      final Uint8List? fromMem = GarmentListThumbReprocessCache.get(p);
+      if (fromMem != null) {
+        setState(() {
+          _reprocessed = fromMem;
+          _reprocessFailed = false;
+          _loading = false;
+          _error = null;
+        });
+        // 继续获取签名 URL，不要提前返回
+      }
+    }
+
     // 磁盘已有缩略/原图时立即展示，不必等 Storage 签名（冷启动时签名是主要卡顿来源）。
     if (!widget.contentTrim) {
       try {
@@ -158,11 +185,32 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
             _loading = false;
             _error = null;
           });
-          unawaited(GarmentRepository().createSignedImageUrl(p));
-          return;
+          // 继续获取签名 URL，不要提前返回
         }
       } catch (_) {
         // 走下方签名 URL 路径。
+      }
+    } else {
+      // 当 contentTrim 为 true 时，也先检查磁盘缓存并立即启动处理
+      try {
+        final FileInfo? warm =
+            await FitgenieImageCache.manager.getFileFromCache(cacheKey);
+        if (!mounted) {
+          return;
+        }
+        if (warm != null && warm.file.existsSync()) {
+          // 缓存存在，先设置磁盘文件以便可以先显示原始图片
+          setState(() {
+            _warmDiskFile = warm.file;
+            _loading = false;
+            _error = null;
+          });
+          // 同时开始异步处理裁剪
+          unawaited(_loadReprocess(p));
+          // 继续获取签名 URL，不要提前返回
+        }
+      } catch (_) {
+        // 继续下方签名 URL 路径。
       }
     }
 
@@ -177,28 +225,37 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
           trim ? GarmentListThumbReprocessCache.get(p) : null;
       setState(() {
         _url = signed;
-        _warmDiskFile = null;
-        _loading = false;
-        _error = null;
+        // 只在有内存缓存时清空磁盘文件
+        if (fromMem != null) {
+          _warmDiskFile = null;
+        }
         if (fromMem != null) {
           _reprocessed = fromMem;
           _reprocessFailed = false;
-        } else {
+        } else if (_reprocessed == null) {
           _reprocessed = null;
           _reprocessFailed = false;
         }
+        // 如果还在加载状态，现在完成加载
+        if (_loading) {
+          _loading = false;
+        }
+        _error = null;
       });
-      if (trim && fromMem == null) {
+      if (trim && fromMem == null && _reprocessed == null) {
         unawaited(_loadReprocess(p));
       }
     } catch (e) {
       if (!mounted) {
         return;
       }
-      setState(() {
-        _error = e;
-        _loading = false;
-      });
+      // 如果已经有缓存文件，就不要覆盖为错误状态
+      if (_warmDiskFile == null && _reprocessed == null) {
+        setState(() {
+          _error = e;
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -323,8 +380,16 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
         ),
       );
     }
-    if (!widget.contentTrim && _warmDiskFile != null) {
-      return _buildDiskImageFile();
+    if (_warmDiskFile != null) {
+      // 如果有磁盘缓存文件，优先显示（无论是 contentTrim 还是不 contentTrim
+      if (!widget.contentTrim) {
+        return _buildDiskImageFile();
+      }
+      // contentTrim 的情况下，如果还在处理，先显示原始图片
+      final Uint8List? b = _reprocessed;
+      if (b == null) {
+        return _buildDiskImageFile();
+      }
     }
     if (_url == null) {
       return Center(

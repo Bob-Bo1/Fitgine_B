@@ -924,7 +924,6 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
 
     final GarmentRepository garmentRepo = GarmentRepository();
     final List<Garment> wearable = await garmentRepo.listForCurrentUser(
-      onlyWearable: true,
       listViewOnly: false,
       limit: kOutfitWardrobeMaxItems,
     );
@@ -934,7 +933,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
     if (wearable.isEmpty) {
       showFitGenieToast(
         context,
-        '衣橱中暂无可直接穿着的衣物，请添加或设为「可直接穿着」',
+        '衣橱中暂无衣物，请先添加衣物',
         success: false,
       );
       return;

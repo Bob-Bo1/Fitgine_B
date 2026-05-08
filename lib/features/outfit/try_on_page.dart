@@ -439,11 +439,55 @@ class _TryOnPageState extends State<TryOnPage> {
   }
 
   Widget _buildSuccessImageCompact(String url, double maxWidth) {
+    final String u = url.trim();
+    if (u.startsWith('data:image')) {
+      final Uint8List? mem = _tryDecodeDataUriImageBytes(u);
+      if (mem != null && mem.isNotEmpty) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.65,
+            ),
+            child: Image.memory(
+              mem,
+              width: maxWidth,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              errorBuilder: (BuildContext _, Object err, StackTrace? st) {
+                return const Center(
+                  child: Icon(Icons.broken_image_outlined, size: 48),
+                );
+              },
+            ),
+          ),
+        );
+      }
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: Align(
-        widthFactor: 1,
-        child: _buildResultImage(url, layoutWidth: maxWidth),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.65,
+        ),
+        child: CachedNetworkImage(
+          imageUrl: u,
+          cacheKey: _tryOnNetworkImageCacheKey(),
+          cacheManager: FitgenieImageCache.manager,
+          width: maxWidth,
+          fit: BoxFit.contain,
+          placeholder: (BuildContext c, String _) => const Center(
+            child: TDLoading(
+              size: TDLoadingSize.medium,
+              icon: TDLoadingIcon.circle,
+            ),
+          ),
+          errorWidget: (BuildContext c, String _, Object _) {
+            return const Center(
+              child: Icon(Icons.broken_image_outlined, size: 48),
+            );
+          },
+        ),
       ),
     );
   }

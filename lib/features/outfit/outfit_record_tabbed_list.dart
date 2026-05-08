@@ -37,6 +37,7 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
   List<OutfitHistoryRow> _rows = <OutfitHistoryRow>[];
   Map<String, Garment> _garmentById = <String, Garment>{};
   bool _loading = true;
+
   /// 仅穿搭库：[null] 表示全部成员；非 null 为与 [outfitRecordPrimaryOwnerLabel] 一致的展示名。
   String? _memberFilter;
   List<AppFamilyMember> _familyMembers = <AppFamilyMember>[];
@@ -44,6 +45,7 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
   bool _showMemberSubmenu = false;
   static final Map<String, _OutfitListSnapshot> _memorySnapshots =
       <String, _OutfitListSnapshot>{};
+  static String? _lastMemberFilter;
 
   @override
   void initState() {
@@ -58,9 +60,26 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
       _garmentById = Map<String, Garment>.from(snap.garmentById);
       _loading = false;
     }
-    unawaited(_load());
     if (widget.savedOnly) {
-      unawaited(_loadFamilyMembers());
+      _memberFilter = _lastMemberFilter;
+      if (_lastMemberFilter == null) {
+        _loading = true;
+      }
+      unawaited(_bootstrapSavedOnly());
+    } else {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _bootstrapSavedOnly() async {
+    await _loadFamilyMembersAndSetDefaultFilter();
+    if (!mounted) {
+      return;
+    }
+    if (_rows.isEmpty) {
+      unawaited(_load());
+    } else {
+      setState(() => _loading = false);
     }
   }
 
@@ -112,8 +131,9 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
       if (idSet.isEmpty) {
         return;
       }
-      final List<Garment> garments =
-          await _garmentRepo.listByIds(idSet.toList());
+      final List<Garment> garments = await _garmentRepo.listByIds(
+        idSet.toList(),
+      );
       final Map<String, Garment> byId = <String, Garment>{
         for (final Garment g in garments) g.id: g,
       };
@@ -140,7 +160,8 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
 
   void _onSceneTabTapped(int index) {
     final String? sceneFilter = index == 0 ? null : matchingScenes[index - 1];
-    final _OutfitListSnapshot? snap = _memorySnapshots[_cacheKeyFor(sceneFilter)];
+    final _OutfitListSnapshot? snap =
+        _memorySnapshots[_cacheKeyFor(sceneFilter)];
     if (snap != null) {
       setState(() {
         _rows = List<OutfitHistoryRow>.from(snap.rows);
@@ -161,18 +182,44 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
     return '${widget.savedOnly ? 1 : 0}|${sceneFilter ?? 'all'}';
   }
 
-  Future<void> _loadFamilyMembers() async {
+  Future<void> _loadFamilyMembersAndSetDefaultFilter() async {
     if (!SupabaseCredentials.isConfigured) {
       return;
     }
     try {
-      final List<AppFamilyMember> list =
-          await _familyRepo.listMembersForDisplayWithFallback();
+      final List<AppFamilyMember> list = await _familyRepo
+          .listMembersForDisplayWithFallback();
       if (mounted) {
-        setState(() => _familyMembers = list);
+        setState(() {
+          _familyMembers = list;
+          // 默认设置为当前用户
+          for (final AppFamilyMember m in list) {
+            if (m.isCurrentUser) {
+              final String? name = m.displayName?.trim();
+              if (name != null && name.isNotEmpty) {
+                _memberFilter = name;
+                break;
+              }
+            }
+          }
+          // 如果没有找到当前用户，使用第一个成员
+          if (_memberFilter == null && list.isNotEmpty) {
+            final String? name = list.first.displayName?.trim();
+            _memberFilter = name?.isNotEmpty == true ? name : '我';
+          }
+          // 如果没有任何成员，默认设为'我'
+          _memberFilter ??= '我';
+          _lastMemberFilter = _memberFilter;
+        });
       }
     } catch (_) {
-      // 非致命
+      // 非致命，失败时默认设为'我'
+      if (mounted) {
+        setState(() {
+          _memberFilter = '我';
+          _lastMemberFilter = _memberFilter;
+        });
+      }
     }
   }
 
@@ -194,9 +241,22 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
     if (_memberFilter == null) {
       return true;
     }
-    final String? owner =
-        outfitRecordPrimaryOwnerLabel(r, _orderedGarments(r));
-    return owner != null && owner == _memberFilter;
+    final String? owner = outfitRecordPrimaryOwnerLabel(r, _orderedGarments(r));
+    // 检查是否是单个成员匹配
+    if (owner != null && owner == _memberFilter) {
+      return true;
+    }
+    // 检查是否是多个成员的情况，使用与筛选人是否在多个成员中
+    final String? metaLabel = r.outfitMeta?.memberLabel?.trim();
+    if (metaLabel != null && metaLabel.isNotEmpty) {
+      final List<String> members = metaLabel
+          .split(RegExp(r'[、,，]'))
+          .map((String s) => s.trim())
+          .where((String s) => s.isNotEmpty)
+          .toList();
+      return members.contains(_memberFilter);
+    }
+    return false;
   }
 
   List<OutfitHistoryRow> get _visibleRows {
@@ -208,6 +268,7 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
 
   void _setMemberFilter(String? next) {
     setState(() => _memberFilter = next);
+    _lastMemberFilter = next;
     _filterPanelEntry?.markNeedsBuild();
   }
 
@@ -236,11 +297,24 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
       fontWeight: FontWeight.w500,
       color: AppTheme.gray10,
     );
-    final double baseColWidth = screen.width * 0.2;
-    final double minColWidth = 72;
-    final double panel1Width = baseColWidth < minColWidth ? minColWidth : baseColWidth;
+
+    // 计算第一个面板（"归属人"）的宽度
+    const String panel1Label = '归属人';
+    final TextPainter tp1 = TextPainter(
+      text: TextSpan(text: panel1Label, style: nameStyle),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    const double panel1Padding = 44; // 左边距+右边距+箭头图标
+    final double panel1Width = (tp1.width + panel1Padding).clamp(
+      80.0,
+      screen.width * 0.35,
+    );
+
+    // 计算第二个面板（成员列表）的宽度
     double textW = 0;
-    for (final String name in _memberFilterNames) {
+    final List<String> allNames = <String>['全部', ..._memberFilterNames];
+    for (final String name in allNames) {
       final TextPainter tp = TextPainter(
         text: TextSpan(text: name, style: nameStyle),
         textDirection: TextDirection.ltr,
@@ -250,18 +324,22 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
         textW = tp.width;
       }
     }
-    final double autoPanel2 = textW + 40;
-    final double panel2Width = autoPanel2 < baseColWidth
-        ? baseColWidth
-        : (autoPanel2 > screen.width * 0.42 ? screen.width * 0.42 : autoPanel2);
+    const double panel2Padding = 40; // 左右边距
+    final double panel2Width = (textW + panel2Padding).clamp(
+      100.0,
+      screen.width * 0.5,
+    );
+
     final double top = origin.dy + btnSize.height + 4;
     double left = origin.dx;
-    if (left + panel1Width > screen.width - 8) {
-      left = screen.width - 8 - panel1Width;
+    if (left + panel1Width + 6 + panel2Width > screen.width - 8) {
+      // 如果空间不够，往左边移
+      left = screen.width - 8 - panel1Width - 6 - panel2Width;
     }
     if (left < 8) {
       left = 8;
     }
+
     _showMemberSubmenu = false;
     _filterPanelEntry = OverlayEntry(
       builder: (BuildContext overlayContext) {
@@ -310,7 +388,9 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
                   child: _OutfitFilterPanelCard(
                     width: panel2Width,
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: screen.height * 0.5),
+                      constraints: BoxConstraints(
+                        maxHeight: screen.height * 0.5,
+                      ),
                       child: ListView(
                         padding: EdgeInsets.zero,
                         shrinkWrap: true,
@@ -350,9 +430,7 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
       if (_memberFilter != null && _rows.isNotEmpty) {
         return '该成员下暂无保存的穿搭';
       }
-      return _tabController.index == 0
-          ? '暂无保存的穿搭'
-          : '该场景下暂无保存的穿搭';
+      return _tabController.index == 0 ? '暂无保存的穿搭' : '该场景下暂无保存的穿搭';
     }
     return _tabController.index == 0 ? '暂无历史穿搭' : '该场景下暂无历史记录';
   }
@@ -376,8 +454,7 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final double itemW =
-              (constraints.maxWidth - _kOutfitGridGap) * 0.5;
+          final double itemW = (constraints.maxWidth - _kOutfitGridGap) * 0.5;
           return Wrap(
             spacing: _kOutfitGridGap,
             runSpacing: _kOutfitGridGap,
@@ -389,14 +466,18 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
                     color: Colors.transparent,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
-                      onTap: () {
-                        Navigator.of(context).pushNamed(
+                      onTap: () async {
+                        await Navigator.of(context).pushNamed(
                           AppRoutes.outfitDetail,
                           arguments: OutfitDetailRouteArgs(
                             row: r,
                             garmentsOrdered: _orderedGarments(r),
                           ),
                         );
+                        // 从详情页返回后，刷新数据
+                        if (mounted) {
+                          unawaited(_load(isPullRefresh: true));
+                        }
                       },
                       child: OutfitRecordCard(
                         row: r,
@@ -429,10 +510,7 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
       indicatorColor: AppTheme.brand,
       dividerColor: Colors.transparent,
       labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-      labelStyle: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-      ),
+      labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       unselectedLabelStyle: const TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w500,
@@ -474,28 +552,27 @@ class _OutfitRecordTabbedListState extends State<OutfitRecordTabbedList>
                     children: const <Widget>[
                       SizedBox(height: 120),
                       Center(
-                        child:
-                            CircularProgressIndicator(color: AppTheme.brand),
+                        child: CircularProgressIndicator(color: AppTheme.brand),
                       ),
                     ],
                   )
                 : _visibleRows.isEmpty
-                    ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: <Widget>[
-                          const SizedBox(height: 80),
-                          Center(
-                            child: Text(
-                              _emptyMessage,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: AppTheme.gray7,
-                              ),
-                            ),
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: <Widget>[
+                      const SizedBox(height: 80),
+                      Center(
+                        child: Text(
+                          _emptyMessage,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppTheme.gray7,
                           ),
-                        ],
-                      )
-                    : _buildOutfitMasonryGrid(),
+                        ),
+                      ),
+                    ],
+                  )
+                : _buildOutfitMasonryGrid(),
           ),
         ),
       ],
@@ -572,10 +649,7 @@ class _HamburgerInCirclePainter extends CustomPainter {
 }
 
 class _OutfitFilterPanelCard extends StatelessWidget {
-  const _OutfitFilterPanelCard({
-    required this.width,
-    required this.child,
-  });
+  const _OutfitFilterPanelCard({required this.width, required this.child});
 
   final double width;
   final Widget child;
@@ -631,7 +705,8 @@ class _OutfitFilterMenuTile extends StatelessWidget {
                   child: Text(
                     label,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    overflow: TextOverflow.visible,
+                    softWrap: false,
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
@@ -650,10 +725,7 @@ class _OutfitFilterMenuTile extends StatelessWidget {
 }
 
 class _OutfitListSnapshot {
-  const _OutfitListSnapshot({
-    required this.rows,
-    required this.garmentById,
-  });
+  const _OutfitListSnapshot({required this.rows, required this.garmentById});
 
   final List<OutfitHistoryRow> rows;
   final Map<String, Garment> garmentById;

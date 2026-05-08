@@ -1,5 +1,3 @@
-import '../../core/wardrobe/garment_constants.dart';
-
 class Garment {
   const Garment({
     required this.id,
@@ -14,7 +12,6 @@ class Garment {
     this.seasons = const <String>[],
     this.styles = const <String>[],
     this.frequency,
-    this.washStatus,
     this.color,
     this.material,
     this.memberLabels = const <String>[],
@@ -30,34 +27,22 @@ class Garment {
   final String name;
   final String category;
   final String? typeDetail;
-  /// 衣物类型多选（替代原「衣物类型」红框主数据）。
   final List<String> garmentTypeTags;
-  /// 关键属性多选。
   final List<String> keyAttributes;
   final String? sizeLabel;
   final double? warmth;
   final List<String> seasons;
   final List<String> styles;
   final String? frequency;
-  final String? washStatus;
   final String? color;
   final String? material;
-  /// 家庭成员展示名（不含「全部成员」筛选项）；可多选。
   final List<String> memberLabels;
-  /// 购买日期；未单独记录时可与 [createdAt] 同日。
   final DateTime? purchasedAt;
-  /// 原图：bucket `garment-images` 内 Storage 路径（私有桶；通过签名 URL 加载）。
   final String? imagePath;
-
-  /// 主图（抠图/展示优化）；为空时列表与详情大图使用 [imagePath]。
   final String? imagePathMaster;
-
-  /// 独立缩略图（JPEG，上传时生成）。UI 中衣帽库/穿搭等与详情已统一用 [displayImagePath]，本字段可仍用于占库或他处。
   final String? imagePathThumb;
-
   final DateTime? createdAt;
 
-  /// 兼容单选旧逻辑：取第一个；新数据请用 [memberLabels]。
   String? get memberLabel {
     if (memberLabels.isEmpty) {
       return null;
@@ -66,14 +51,9 @@ class Garment {
     return f.isEmpty ? null : f;
   }
 
-  /// 详情/编辑顶部大图：主图优先，否则原图。
   String? get displayImagePath => imagePathMaster ?? imagePath;
 
-  /// 衣帽库网格、穿搭小图等：与 [displayImagePath] **同一路径**，与详情共用签名 URL 与 [CachedNetworkImage] 缓存。
   String? get listDisplayImagePath => displayImagePath;
-
-  /// 是否可作为默认穿搭候选（待清洗/送洗中排除）。
-  bool get isWearable => washStatus == kWearableWashStatus;
 
   factory Garment.fromJson(Map<String, dynamic> json) {
     return Garment(
@@ -89,7 +69,6 @@ class Garment {
       seasons: _stringList(json['seasons']),
       styles: _stringList(json['styles']),
       frequency: json['frequency'] as String?,
-      washStatus: json['wash_status'] as String?,
       color: json['color'] as String?,
       material: json['material'] as String?,
       memberLabels: _memberLabelsFromJson(json),
@@ -131,7 +110,6 @@ class Garment {
     return const <String>[];
   }
 
-  /// 与 [fromJson] 对仗，供本机持久化缓存用。
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
       'id': id,
@@ -146,7 +124,6 @@ class Garment {
       'seasons': seasons,
       'styles': styles,
       if (frequency != null) 'frequency': frequency,
-      if (washStatus != null) 'wash_status': washStatus,
       if (color != null) 'color': color,
       if (material != null) 'material': material,
       'member_labels': memberLabels,
@@ -170,7 +147,6 @@ class Garment {
       'seasons': seasons,
       'styles': styles,
       if (frequency != null) 'frequency': frequency,
-      if (washStatus != null) 'wash_status': washStatus,
       if (color != null) 'color': color,
       if (material != null) 'material': material,
       'member_labels': memberLabels,

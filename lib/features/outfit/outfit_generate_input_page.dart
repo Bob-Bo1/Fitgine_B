@@ -238,7 +238,6 @@ class _OutfitGenerateInputPageState extends State<OutfitGenerateInputPage> {
       '正在请求穿搭推荐…',
       () async {
         final List<Garment> raw = await garmentRepo.listForCurrentUser(
-          onlyWearable: true,
           listViewOnly: true,
           limit: kOutfitWardrobeMaxItems,
         );
