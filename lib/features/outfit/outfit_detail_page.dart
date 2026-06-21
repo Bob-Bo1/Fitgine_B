@@ -31,11 +31,11 @@ class _OutfitDetailPageState extends State<OutfitDetailPage> {
 
   static const SliverGridDelegate _kCoordGridDelegate =
       SliverGridDelegateWithFixedCrossAxisCount(
-    crossAxisCount: 2,
-    mainAxisSpacing: 10,
-    crossAxisSpacing: 10,
-    childAspectRatio: 0.66,
-  );
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 0.66,
+      );
 
   static const Color _wardrobeStarColor = Color(0xFFFFCA28);
 
@@ -129,11 +129,7 @@ class _OutfitDetailPageState extends State<OutfitDetailPage> {
         isBlock: true,
         theme: TDButtonTheme.light,
         type: TDButtonType.fill,
-        iconWidget: const Icon(
-          Icons.star,
-          color: _wardrobeStarColor,
-          size: 22,
-        ),
+        iconWidget: const Icon(Icons.star, color: _wardrobeStarColor, size: 22),
         onTap: () {},
       );
     }
@@ -170,10 +166,9 @@ class _OutfitDetailPageState extends State<OutfitDetailPage> {
     if (r == null) {
       return;
     }
-    final Object? res = await Navigator.of(context).pushNamed(
-      AppRoutes.outfitEdit,
-      arguments: OutfitEditRouteArgs(row: r),
-    );
+    final Object? res = await Navigator.of(
+      context,
+    ).pushNamed(AppRoutes.outfitEdit, arguments: OutfitEditRouteArgs(row: r));
     if (res is OutfitHistoryRow && mounted) {
       setState(() => _row = res);
     }
@@ -273,8 +268,7 @@ class _OutfitDetailPageState extends State<OutfitDetailPage> {
       );
     }
     final List<Garment> garments = _garments;
-    final String sceneFallback =
-        row.scene ?? matchingScenes.first;
+    final String sceneFallback = row.scene ?? matchingScenes.first;
 
     return FitGeniePageScaffold(
       title: '穿搭详情',
@@ -294,8 +288,10 @@ class _OutfitDetailPageState extends State<OutfitDetailPage> {
                 onGarmentTap: (Garment g) {
                   Navigator.of(context).pushNamed(
                     AppRoutes.clothesDetail,
-                    arguments:
-                        ClothesDetailRouteArgs(id: g.id, listSnapshot: g),
+                    arguments: ClothesDetailRouteArgs(
+                      id: g.id,
+                      listSnapshot: g,
+                    ),
                   );
                 },
               ),

@@ -55,3 +55,6 @@ tool/recognition_secrets.json
 # === API Keys & Secrets (copy from .example files) ===
 assets/recognition_runtime.json
 assets/fitgenie_outfit_runtime.json
+
+# Claude Code config
+.claude/

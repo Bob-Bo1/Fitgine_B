@@ -65,11 +65,7 @@ val prepareRecognitionRuntimeAsset =
                 src.copyTo(dest, overwrite = true)
             } else {
                 dest.writeText(
-                    "{\"RECOGNITION_ENDPOINT\":\"\",\"RECOGNITION_API_KEY\":\"\"," +
-                        "\"WEATHER_ENDPOINT\":\"\",\"WEATHER_API_KEY\":\"\"," +
-                        "\"DASHSCOPE_API_KEY\":\"\"," +
-                        "\"OUTFIT_RECOMMENDATION_ENDPOINT\":\"\",\"OUTFIT_RECOMMENDATION_API_KEY\":\"\"," +
-                        "\"VIRTUAL_TRYON_COZE_URL\":\"\",\"VIRTUAL_TRYON_API_KEY\":\"\"}\n",
+                    "{\"RECOGNITION_ENDPOINT\":\"\",\"RECOGNITION_API_KEY\":\"\",\"WEATHER_ENDPOINT\":\"\",\"WEATHER_API_KEY\":\"\",\"DASHSCOPE_API_KEY\":\"\"}\n",
                 )
             }
             logger.lifecycle(
@@ -99,10 +95,6 @@ tasks.withType<FlutterTask>().configureEach {
             "DASHSCOPE_API_KEY",
             "DASHSCOPE_ENDPOINT",
             "QWEN_IMAGE_MODEL",
-            "OUTFIT_RECOMMENDATION_ENDPOINT",
-            "OUTFIT_RECOMMENDATION_API_KEY",
-            "VIRTUAL_TRYON_COZE_URL",
-            "VIRTUAL_TRYON_API_KEY",
         )
         val segments = mutableListOf<String>()
         for (key in keys) {

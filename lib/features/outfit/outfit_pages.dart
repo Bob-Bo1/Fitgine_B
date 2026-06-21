@@ -47,8 +47,10 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
   OutfitMeta? _outfitMeta;
   List<String> _memberChips = <String>['我'];
   String? _selectedMember;
+
   /// 当前展示方案对应的 `outfit_history.id`（重新生成后会更新为新行）。
   String? _outfitHistoryId;
+
   /// 当前方案是否已在衣帽库（`outfit_history.is_saved`）；用于星标与主按钮文案。
   bool _inWardrobeLibrary = false;
 
@@ -72,8 +74,10 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
   List<OutfitHistoryRow> _historyRows = <OutfitHistoryRow>[];
   bool _historyLoading = false;
   Set<String> _outfitSlots = <String>{'衣服', '裤子', '鞋子'};
+
   /// 非空时展示本次 Coze 返回的衣物（顺序与 `garment_ids` 一致）；为空时使用占位行。
   List<Garment> _recommendedGarments = <Garment>[];
+
   /// 虚拟试穿工作流 `model_gender`：`female` 或 `male`。
   String _tryOnModelGender = 'female';
 
@@ -147,7 +151,8 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
     if (_outfitInputSnapshot != null) {
       return;
     }
-    final List<String> o = await MemberOptionsHelper.loadWardrobeHomeMemberChips();
+    final List<String> o =
+        await MemberOptionsHelper.loadWardrobeHomeMemberChips();
     if (!mounted) {
       return;
     }
@@ -178,8 +183,9 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
     }
     setState(() => _historyLoading = true);
     try {
-      final List<OutfitHistoryRow> rows =
-          await _outfitHistoryRepo.listRecent(limit: 20);
+      final List<OutfitHistoryRow> rows = await _outfitHistoryRepo.listRecent(
+        limit: 20,
+      );
       if (mounted) {
         setState(() {
           _historyRows = rows;
@@ -243,7 +249,8 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
                     const SizedBox(height: 8),
                     SelectableTagRow(
                       labels: _memberChips,
-                      selectedLabel: (_selectedMember != null &&
+                      selectedLabel:
+                          (_selectedMember != null &&
                               _memberChips.contains(_selectedMember))
                           ? _selectedMember!
                           : _memberChips.first,
@@ -267,8 +274,8 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
               child: Text(
                 _outfitInputSnapshot == null
                     ? (_outfitSlots.isEmpty
-                        ? '本次组合包含：未选择'
-                        : '本次组合包含：${kGarmentCategories.where(_outfitSlots.contains).join('、')}')
+                          ? '本次组合包含：未选择'
+                          : '本次组合包含：${kGarmentCategories.where(_outfitSlots.contains).join('、')}')
                     : '本套槽位：${_outfitInputSnapshot!.slotCategories.join('、')}',
                 style: const TextStyle(fontSize: 13, color: AppTheme.gray7),
               ),
@@ -390,8 +397,9 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
         final Garment g = _recommendedGarments[i];
         final bool large = _recommendedGarments.length >= 2 && i == 1;
         final bool small = _recommendedGarments.length > 4 && !large;
-        final String name =
-            g.name.length > 6 ? '${g.name.substring(0, 6)}…' : g.name;
+        final String name = g.name.length > 6
+            ? '${g.name.substring(0, 6)}…'
+            : g.name;
         children.add(
           _OutfitItem(
             icon: _outfitIconForCategory(g.category),
@@ -579,10 +587,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
                       type: TDButtonType.outline,
                       theme: TDButtonTheme.primary,
                       iconWidget: const Text('📤'),
-                      onTap: () => showFitGenieToast(
-                        context,
-                        '已打开微信分享面板原型',
-                      ),
+                      onTap: () => showFitGenieToast(context, '已打开微信分享面板原型'),
                     ),
                   ),
                 ],
@@ -613,10 +618,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
                       type: TDButtonType.outline,
                       theme: TDButtonTheme.primary,
                       iconWidget: const Text('📤'),
-                      onTap: () => showFitGenieToast(
-                        context,
-                        '已打开微信分享面板原型',
-                      ),
+                      onTap: () => showFitGenieToast(context, '已打开微信分享面板原型'),
                     ),
                   ),
                 ],
@@ -639,11 +641,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
         isBlock: true,
         theme: TDButtonTheme.light,
         type: TDButtonType.fill,
-        iconWidget: const Icon(
-          Icons.star,
-          color: _wardrobeStarColor,
-          size: 22,
-        ),
+        iconWidget: const Icon(Icons.star, color: _wardrobeStarColor, size: 22),
         onTap: () {},
       );
     }
@@ -718,127 +716,125 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
     } else {
       final List<Widget> rowChildren = useRemote
           ? _historyRows
-              .map(
-                (OutfitHistoryRow row) => Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () =>
-                        showFitGenieToast(context, '已载入：${row.title}'),
-                    child: Container(
-                      width: 100,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.gray1,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        children: <Widget>[
-                          Container(
-                            width: 76,
-                            height: 76,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
+                .map(
+                  (OutfitHistoryRow row) => Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () =>
+                          showFitGenieToast(context, '已载入：${row.title}'),
+                      child: Container(
+                        width: 100,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.gray1,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: <Widget>[
+                            Container(
+                              width: 76,
+                              height: 76,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                row.emoji,
+                                style: const TextStyle(fontSize: 32),
+                              ),
                             ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              row.emoji,
-                              style: const TextStyle(fontSize: 32),
+                            const SizedBox(height: 8),
+                            Text(
+                              _historyDateLabel(row.createdAt),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.gray7,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _historyDateLabel(row.createdAt),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.gray7,
+                            const SizedBox(height: 8),
+                            Text(
+                              row.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppTheme.gray7,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            row.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppTheme.gray7,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              )
-              .toList()
+                )
+                .toList()
           : outfitHistory
-              .map(
-                (OutfitHistoryItem item) => Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => showFitGenieToast(
-                      context,
-                      '已载入历史穿搭方案，可继续收藏或分享',
-                    ),
-                    child: Container(
-                      width: 100,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.gray1,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        children: <Widget>[
-                          Container(
-                            width: 76,
-                            height: 76,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              item.image,
-                              style: const TextStyle(fontSize: 32),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            item.date,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.gray7,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: <Widget>[
-                              Text(
-                                item.leftAction,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppTheme.gray7,
-                                ),
+                .map(
+                  (OutfitHistoryItem item) => Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () =>
+                          showFitGenieToast(context, '已载入历史穿搭方案，可继续收藏或分享'),
+                      child: Container(
+                        width: 100,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.gray1,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: <Widget>[
+                            Container(
+                              width: 76,
+                              height: 76,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              Text(
-                                item.rightAction,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppTheme.gray7,
-                                ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                item.image,
+                                style: const TextStyle(fontSize: 32),
                               ),
-                            ],
-                          ),
-                        ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              item.date,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.gray7,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Text(
+                                  item.leftAction,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppTheme.gray7,
+                                  ),
+                                ),
+                                Text(
+                                  item.rightAction,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppTheme.gray7,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              )
-              .toList();
+                )
+                .toList();
       body = SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: rowChildren),
@@ -870,10 +866,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
 
   Future<void> _regenerateOutfit() async {
     if (!OutfitRecommendationCredentials.isConfigured) {
-      await showMockLoading(
-        context,
-        message: '正在根据天气、库存和场景重新生成穿搭...',
-      );
+      await showMockLoading(context, message: '正在根据天气、库存和场景重新生成穿搭...');
       if (!mounted) {
         return;
       }
@@ -931,11 +924,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
       return;
     }
     if (wearable.isEmpty) {
-      showFitGenieToast(
-        context,
-        '衣橱中暂无衣物，请先添加衣物',
-        success: false,
-      );
+      showFitGenieToast(context, '衣橱中暂无衣物，请先添加衣物', success: false);
       return;
     }
 
@@ -949,11 +938,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
         ? filterGarmentsByMemberLabel(wearable, _memberLabelForPayload())
         : filterGarmentsByMemberLabel(wearable, snap.memberLabel);
     if (wardrobeForRun.isEmpty) {
-      showFitGenieToast(
-        context,
-        '当前成员下没有可穿衣物，或衣橱为空',
-        success: false,
-      );
+      showFitGenieToast(context, '当前成员下没有可穿衣物，或衣橱为空', success: false);
       return;
     }
     if (snap != null && snap.lockedGarmentIdsByCategory.isNotEmpty) {
@@ -967,8 +952,9 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
         }
       }
       if (lockIds.isNotEmpty) {
-        final List<Garment> lockedRows =
-            await garmentRepo.listByIds(lockIds.toList());
+        final List<Garment> lockedRows = await garmentRepo.listByIds(
+          lockIds.toList(),
+        );
         if (!mounted) {
           return;
         }
@@ -1010,8 +996,8 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
           lockedGarmentIdsByCategory: snap == null
               ? null
               : (snap.lockedGarmentIdsByCategory.isEmpty
-                  ? null
-                  : snap.lockedGarmentIdsByCategory),
+                    ? null
+                    : snap.lockedGarmentIdsByCategory),
           memberLabel: _memberLabelForPayload(),
         );
         final CozeOutfitRecommendationService svc =
@@ -1032,8 +1018,7 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
           return;
         }
         final OutfitBlock ob = result.outfit!;
-        final List<Garment> found =
-            await garmentRepo.listByIds(ob.garmentIds);
+        final List<Garment> found = await garmentRepo.listByIds(ob.garmentIds);
         if (!mounted || cancelToken.isCancelled) {
           return;
         }
@@ -1051,17 +1036,11 @@ class _MatchingCreatePageState extends State<MatchingCreatePage> {
           if (!mounted) {
             return;
           }
-          showFitGenieToast(
-            context,
-            '未匹配到推荐中的衣物，请重试',
-            success: false,
-          );
+          showFitGenieToast(context, '未匹配到推荐中的衣物，请重试', success: false);
           return;
         }
         setState(() {
-          _reason = ob.reason.trim().isNotEmpty
-              ? ob.reason
-              : '已根据天气与场景更新搭配。';
+          _reason = ob.reason.trim().isNotEmpty ? ob.reason : '已根据天气与场景更新搭配。';
           _recommendedGarments = ordered;
           _outfitMeta = result.outfitMeta;
         });
@@ -1124,6 +1103,7 @@ class _OutfitItem extends StatelessWidget {
   });
 
   final String icon;
+
   /// 与衣帽库一致：主图 [Garment.imagePathMaster] 优先，否则原图 [Garment.imagePath]。
   final String? displayImagePath;
   final String label;
@@ -1143,12 +1123,10 @@ class _OutfitItem extends StatelessWidget {
       fontSize = 28;
     }
     final String? path = displayImagePath?.trim();
-    final bool usePhoto = path != null &&
-        path.isNotEmpty &&
-        SupabaseCredentials.isConfigured;
+    final bool usePhoto =
+        path != null && path.isNotEmpty && SupabaseCredentials.isConfigured;
     final double dpr = MediaQuery.devicePixelRatioOf(context);
-    final int memW =
-        (boxSize * dpr * 1.5).round().clamp(200, 800);
+    final int memW = (boxSize * dpr * 1.5).round().clamp(200, 800);
 
     final Widget column = Column(
       mainAxisSize: MainAxisSize.min,
@@ -1181,7 +1159,9 @@ class _OutfitItem extends StatelessWidget {
                     ),
                   ),
                 )
-              : Center(child: Text(icon, style: TextStyle(fontSize: fontSize))),
+              : Center(
+                  child: Text(icon, style: TextStyle(fontSize: fontSize)),
+                ),
         ),
         const SizedBox(height: 8),
         Text(
@@ -1200,10 +1180,7 @@ class _OutfitItem extends StatelessWidget {
       child: InkWell(
         onTap: tap,
         borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: column,
-        ),
+        child: Padding(padding: const EdgeInsets.all(4), child: column),
       ),
     );
   }

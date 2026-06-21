@@ -23,10 +23,9 @@ final Map<String, Future<String>> _garmentSignedUrlInFlight =
 
 class GarmentRepository {
   GarmentRepository({SupabaseClient? client})
-      : _client = client ??
-            (SupabaseCredentials.isConfigured
-                ? Supabase.instance.client
-                : null);
+    : _client =
+          client ??
+          (SupabaseCredentials.isConfigured ? Supabase.instance.client : null);
 
   final SupabaseClient? _client;
 
@@ -57,8 +56,11 @@ class GarmentRepository {
     if (c == null || uid == null) {
       return null;
     }
-    final Map<String, dynamic>? row =
-        await c.from('garments').select().eq('id', garmentId).maybeSingle();
+    final Map<String, dynamic>? row = await c
+        .from('garments')
+        .select()
+        .eq('id', garmentId)
+        .maybeSingle();
     if (row == null) {
       return null;
     }
@@ -112,8 +114,11 @@ class GarmentRepository {
         imagePath: imagePath,
       ).toInsertJson(),
     };
-    final Map<String, dynamic> row =
-        await c.from('garments').insert(payload).select().single();
+    final Map<String, dynamic> row = await c
+        .from('garments')
+        .insert(payload)
+        .select()
+        .single();
     return Garment.fromJson(row);
   }
 
@@ -201,13 +206,12 @@ class GarmentRepository {
     if (c == null) {
       throw StateError('Supabase not configured');
     }
-    await c.storage.from(kGarmentImageBucket).uploadBinary(
+    await c.storage
+        .from(kGarmentImageBucket)
+        .uploadBinary(
           storagePath,
           bytes,
-          fileOptions: FileOptions(
-            contentType: contentType,
-            upsert: true,
-          ),
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
         );
   }
 
@@ -362,9 +366,7 @@ class GarmentRepository {
     if (c.auth.currentUser?.id == null) {
       return 0;
     }
-    final int n = await c
-        .from('garments')
-        .count(CountOption.exact);
+    final int n = await c.from('garments').count(CountOption.exact);
     return n;
   }
 }

@@ -33,6 +33,7 @@ class _TryOnPageState extends State<TryOnPage> {
   bool _loading = true;
   String? _error;
   VirtualTryonResult? _result;
+
   /// 展示用 URL：持久化到 Storage 后为签名 URL，否则为 Coze 外链。
   String? _displayImageUrl;
   Uint8List? _tryonImageBytes;
@@ -61,7 +62,8 @@ class _TryOnPageState extends State<TryOnPage> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = '未配置虚拟试穿：请在 tool/recognition_secrets.json 填写 VIRTUAL_TRYON_COZE_URL 与 VIRTUAL_TRYON_API_KEY';
+          _error =
+              '未配置虚拟试穿：请在 tool/recognition_secrets.json 填写 VIRTUAL_TRYON_COZE_URL 与 VIRTUAL_TRYON_API_KEY';
         });
       }
       return;
@@ -93,22 +95,27 @@ class _TryOnPageState extends State<TryOnPage> {
         hid != null &&
         hid.isNotEmpty) {
       try {
-        final TryonImagePersistResult? pr =
-            await OutfitHistoryRepository().persistVirtualTryonFromRemoteUrl(
-          outfitHistoryId: hid,
-          remoteImageUrl: displayUrl,
-        );
+        final TryonImagePersistResult? pr = await OutfitHistoryRepository()
+            .persistVirtualTryonFromRemoteUrl(
+              outfitHistoryId: hid,
+              remoteImageUrl: displayUrl,
+            );
         if (pr != null) {
           displayUrl = pr.displayImageUrl;
           cachedBytes = pr.imageBytes;
         } else {
-          await OutfitHistoryRepository().updateVirtualTryonUrl(hid, r.resultImageUrl);
+          await OutfitHistoryRepository().updateVirtualTryonUrl(
+            hid,
+            r.resultImageUrl,
+          );
         }
       } catch (_) {
         try {
           if (r.resultImageUrl != null && r.resultImageUrl!.trim().isNotEmpty) {
-            await OutfitHistoryRepository()
-                .updateVirtualTryonUrl(hid, r.resultImageUrl);
+            await OutfitHistoryRepository().updateVirtualTryonUrl(
+              hid,
+              r.resultImageUrl,
+            );
           }
         } catch (_) {}
       }
@@ -174,12 +181,13 @@ class _TryOnPageState extends State<TryOnPage> {
           const SizedBox(width: 12),
           Expanded(
             child: TDButton(
-              text: _savedToGallery
-                  ? '已保存'
-                  : (_saving ? '保存中…' : '保存到相册'),
-              theme: _savedToGallery ? TDButtonTheme.light : TDButtonTheme.primary,
+              text: _savedToGallery ? '已保存' : (_saving ? '保存中…' : '保存到相册'),
+              theme: _savedToGallery
+                  ? TDButtonTheme.light
+                  : TDButtonTheme.primary,
               size: TDButtonSize.large,
-              onTap: (_saving ||
+              onTap:
+                  (_saving ||
                       _savedToGallery ||
                       _result == null ||
                       !_result!.ok)
@@ -349,8 +357,7 @@ class _TryOnPageState extends State<TryOnPage> {
                                 .clamp(120, maxSheetH),
                           ),
                           child: SingleChildScrollView(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 20),
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
                             child: _buildBody(),
                           ),
                         ),
@@ -397,10 +404,7 @@ class _TryOnPageState extends State<TryOnPage> {
   }
 
   /// [layoutWidth] 非空时按宽度适配高度（真实长宽比），避免固定 AspectRatio 留白。
-  Widget _buildResultImage(
-    String imageUrl, {
-    double? layoutWidth,
-  }) {
+  Widget _buildResultImage(String imageUrl, {double? layoutWidth}) {
     final String u = imageUrl.trim();
     if (u.startsWith('data:image')) {
       final Uint8List? mem = _tryDecodeDataUriImageBytes(u);
@@ -431,9 +435,7 @@ class _TryOnPageState extends State<TryOnPage> {
         ),
       ),
       errorWidget: (BuildContext c, String _, Object _) {
-        return const Center(
-          child: Icon(Icons.broken_image_outlined, size: 48),
-        );
+        return const Center(child: Icon(Icons.broken_image_outlined, size: 48));
       },
     );
   }
@@ -508,7 +510,11 @@ class _TryOnPageState extends State<TryOnPage> {
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Text(
           _trimUiMessage(_error!),
-          style: const TextStyle(fontSize: 14, color: AppTheme.gray8, height: 1.4),
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppTheme.gray8,
+            height: 1.4,
+          ),
         ),
       );
     }
@@ -524,7 +530,11 @@ class _TryOnPageState extends State<TryOnPage> {
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Text(
           _trimUiMessage(msg),
-          style: const TextStyle(fontSize: 14, color: AppTheme.error, height: 1.4),
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppTheme.error,
+            height: 1.4,
+          ),
         ),
       );
     }
@@ -549,4 +559,3 @@ class _TryOnPageState extends State<TryOnPage> {
     );
   }
 }
-

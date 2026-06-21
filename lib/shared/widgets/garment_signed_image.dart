@@ -22,14 +22,19 @@ class GarmentSignedImage extends StatefulWidget {
     this.fit = BoxFit.cover,
     this.alignment = Alignment.center,
     this.borderRadius,
+
     /// 列表缩略等场景建议约 300–600（依网格与 DPR 调整），减少解码像素与内存占用。
     this.memCacheWidth,
+
     /// 详情小预览可设 [FilterQuality.low]；全屏查看用 [FilterQuality.high]。
     this.filterQuality = FilterQuality.medium,
+
     /// 为 true 时在本地对缩略去透明边 / 与左上同色的白底边，使衣物在各列表/卡片中视觉更饱满（需一次异步解码）。
     this.contentTrim = true,
+
     /// 有宽无高时（如 [SingleChildScrollView] 里按宽完整展示主图）传入可用宽度，配合 [BoxFit.contain] 实现高度随图比例自适应。
     this.layoutWidth,
+
     /// 为 true 时加载过程用静态灰底占位，不出现转圈（衣帽库网格等密集列表）。
     this.quietPlaceholder = false,
   });
@@ -104,10 +109,8 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
             .timeout(_kReprocessTimeout);
       } else {
         // 如果没有签名 URL，直接尝试从缓存键获取
-        final FileInfo? cached =
-            await FitgenieImageCache.manager.getFileFromCache(
-          _diskCacheKeyForPath(storageKey),
-        );
+        final FileInfo? cached = await FitgenieImageCache.manager
+            .getFileFromCache(_diskCacheKeyForPath(storageKey));
         if (cached == null || !cached.file.existsSync()) {
           return;
         }
@@ -117,8 +120,10 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       if (!mounted || widget.imagePath?.trim() != storageKey) {
         return;
       }
-      final Uint8List out = await compute(reprocessListDisplayThumbBytes, raw)
-          .timeout(_kReprocessTimeout);
+      final Uint8List out = await compute(
+        reprocessListDisplayThumbBytes,
+        raw,
+      ).timeout(_kReprocessTimeout);
       if (!mounted || widget.imagePath?.trim() != storageKey) {
         return;
       }
@@ -174,8 +179,8 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
     // 磁盘已有缩略/原图时立即展示，不必等 Storage 签名（冷启动时签名是主要卡顿来源）。
     if (!widget.contentTrim) {
       try {
-        final FileInfo? warm =
-            await FitgenieImageCache.manager.getFileFromCache(cacheKey);
+        final FileInfo? warm = await FitgenieImageCache.manager
+            .getFileFromCache(cacheKey);
         if (!mounted) {
           return;
         }
@@ -193,8 +198,8 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
     } else {
       // 当 contentTrim 为 true 时，也先检查磁盘缓存并立即启动处理
       try {
-        final FileInfo? warm =
-            await FitgenieImageCache.manager.getFileFromCache(cacheKey);
+        final FileInfo? warm = await FitgenieImageCache.manager
+            .getFileFromCache(cacheKey);
         if (!mounted) {
           return;
         }
@@ -215,14 +220,14 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
     }
 
     try {
-      final String signed =
-          await GarmentRepository().createSignedImageUrl(p);
+      final String signed = await GarmentRepository().createSignedImageUrl(p);
       if (!mounted) {
         return;
       }
       final bool trim = widget.contentTrim;
-      final Uint8List? fromMem =
-          trim ? GarmentListThumbReprocessCache.get(p) : null;
+      final Uint8List? fromMem = trim
+          ? GarmentListThumbReprocessCache.get(p)
+          : null;
       setState(() {
         _url = signed;
         // 只在有内存缓存时清空磁盘文件
@@ -265,15 +270,14 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
 
   Widget _buildNetworkImage() {
     final String? p = widget.imagePath?.trim();
-    final String? cacheKey =
-        (p != null && p.isNotEmpty) ? _diskCacheKeyForPath(p) : null;
+    final String? cacheKey = (p != null && p.isNotEmpty)
+        ? _diskCacheKeyForPath(p)
+        : null;
     final int? w = widget.memCacheWidth;
     // contentTrim 重处理失败时：仅保留内存侧 decode 尺寸，不强制二次磁盘重采样，避免部分机型/版本卡在占位转圈。
     final bool setDisk = !widget.contentTrim || !_reprocessFailed;
     final int? diskW = w != null && setDisk ? w : null;
-    final int? diskH = w == null
-        ? null
-        : (setDisk ? (w * 1.15).round() : null);
+    final int? diskH = w == null ? null : (setDisk ? (w * 1.15).round() : null);
     return CachedNetworkImage(
       imageUrl: _url!,
       cacheKey: cacheKey,
@@ -339,20 +343,17 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       cacheHeight: w,
       errorBuilder:
           (BuildContext context, Object error, StackTrace? stackTrace) {
-        return Center(
-          child: Icon(
-            Icons.broken_image_outlined,
-            color: Colors.grey.shade400,
-            size: 40,
-          ),
-        );
-      },
+            return Center(
+              child: Icon(
+                Icons.broken_image_outlined,
+                color: Colors.grey.shade400,
+                size: 40,
+              ),
+            );
+          },
     );
     if (widget.borderRadius != null) {
-      return ClipRRect(
-        borderRadius: widget.borderRadius!,
-        child: img,
-      );
+      return ClipRRect(borderRadius: widget.borderRadius!, child: img);
     }
     return img;
   }
@@ -404,10 +405,7 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       if (_reprocessFailed) {
         final Widget net = _buildNetworkImage();
         if (widget.borderRadius != null) {
-          return ClipRRect(
-            borderRadius: widget.borderRadius!,
-            child: net,
-          );
+          return ClipRRect(borderRadius: widget.borderRadius!, child: net);
         }
         return net;
       }
@@ -426,19 +424,13 @@ class _GarmentSignedImageState extends State<GarmentSignedImage> {
       }
       final Widget mem = _buildMemoryImage(b);
       if (widget.borderRadius != null) {
-        return ClipRRect(
-          borderRadius: widget.borderRadius!,
-          child: mem,
-        );
+        return ClipRRect(borderRadius: widget.borderRadius!, child: mem);
       }
       return mem;
     }
     final Widget image = _buildNetworkImage();
     if (widget.borderRadius != null) {
-      return ClipRRect(
-        borderRadius: widget.borderRadius!,
-        child: image,
-      );
+      return ClipRRect(borderRadius: widget.borderRadius!, child: image);
     }
     return image;
   }
