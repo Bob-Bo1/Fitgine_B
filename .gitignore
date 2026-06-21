@@ -43,6 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/app/build/
 
 # Local Coze API test output (may contain model text)
 scripts/coze_last_response.json
