@@ -1,0 +1,10 @@
+{
+  "RECOGNITION_API_KEY": "粘贴 Coze 衣物识别工作流 Bearer Token",
+  "WEATHER_ENDPOINT": "https://你的天气工作流.coze.site/run",
+  "WEATHER_API_KEY": "粘贴 Coze 天气工作流 Bearer Token",
+  "DASHSCOPE_API_KEY": "粘贴阿里云 DashScope API Key",
+  "OUTFIT_RECOMMENDATION_ENDPOINT": "https://你的穿搭推荐工作流.coze.site/run",
+  "OUTFIT_RECOMMENDATION_API_KEY": "粘贴 Coze 穿搭推荐工作流 Bearer Token",
+  "VIRTUAL_TRYON_COZE_URL": "https://你的虚拟试穿工作流.coze.site/run",
+  "VIRTUAL_TRYON_API_KEY": "粘贴 Coze 虚拟试穿工作流 Bearer Token"
+}

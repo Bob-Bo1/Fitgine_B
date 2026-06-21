@@ -1,5 +1,13 @@
-/// 复制此文件为 `supabase_credentials.dart` 并填入真实值（该文件可加入 .gitignore）。
-/// 或全程使用：`flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`
+/// 复制此文件为 `supabase_credentials.dart` 并填入你的 Supabase 项目信息。
+/// 获取方式：https://supabase.com/dashboard → 你的项目 → **Project Settings** → **API**
+/// - **Project URL** → 填到 `url`
+/// - **anon public** / **Publishable key** → 填到 `anonKey`
+///
+/// 或使用 dart-define 注入：
+/// ```bash
+/// flutter run --dart-define=SUPABASE_URL=https://你的项目.supabase.co \
+///             --dart-define=SUPABASE_ANON_KEY=你的key
+/// ```
 class SupabaseCredentials {
   SupabaseCredentials._();
 

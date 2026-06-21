@@ -1,22 +1,27 @@
 /// Supabase 连接信息。
 ///
+/// ## 配置方式（任选其一）
+///
+/// **方式 A（推荐本地开发）**：复制 `lib/core/supabase/supabase_credentials.example.dart`
+/// 覆盖此文件，填入你的 Supabase 项目信息。
+/// `.gitignore` 已排除此文件，不会提交到仓库。
+///
+/// **方式 B（CI / 多环境）**：使用 dart-define 注入
+/// ```bash
+/// flutter run --dart-define=SUPABASE_URL=https://你的项目.supabase.co \
+///             --dart-define=SUPABASE_ANON_KEY=你的anon_key
+/// ```
+///
 /// 获取方式：https://supabase.com/dashboard → 你的项目 → **Project Settings** → **API**
-/// - **Project URL** → 填到 [url]
-/// - **anon public** 或 **Publishable key** → 填到 [anonKey]
-///
-/// 注意：`String.fromEnvironment` 的第一个参数只能是 **dart-define 变量名**（如 `SUPABASE_URL`），
-/// 不能把真实 URL/key 写进括号里，否则永远读不到，会退回默认的空字符串。
-///
-/// 安全提示：不要把真实 key 提交到公开仓库；可用 `--dart-define=SUPABASE_URL=...` 覆盖。
+/// - **Project URL** → 填到 `SUPABASE_URL`
+/// - **anon public** / **Publishable key** → 填到 `SUPABASE_ANON_KEY`
 class SupabaseCredentials {
   SupabaseCredentials._();
 
-  /// 默认直连（开发时填写）；也可用 `--dart-define=SUPABASE_URL=...` 覆盖
-  static const String url = 'https://mdspcfmuctifqsjwecwp.supabase.co';
+  static const String url =
+      'https://YOUR_PROJECT.supabase.co';
 
-  /// 默认 anon / publishable key；也可用 `--dart-define=SUPABASE_ANON_KEY=...` 覆盖
-  static const String anonKey =
-      'sb_publishable_oTTzInGRucsvbF0sKKFWNQ_AZZ0_xha';
+  static const String anonKey = 'YOUR_ANON_PUBLIC_KEY';
 
   static String get effectiveUrl =>
       String.fromEnvironment('SUPABASE_URL', defaultValue: url);

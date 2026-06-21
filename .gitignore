@@ -50,3 +50,7 @@ tool/coze_last_payload.json
 
 # Local Coze token for --dart-define-from-file (copy from recognition_secrets.json.example)
 tool/recognition_secrets.json
+
+# === API Keys & Secrets (copy from .example files) ===
+assets/recognition_runtime.json
+assets/fitgenie_outfit_runtime.json

@@ -76,8 +76,9 @@ class RecognitionCredentials {
     }
   }
 
-  /// Coze 工作流 HTTP 地址（默认已指向你的 `/run` 端点）。
-  static const String endpoint = 'https://prmtzghgsk.coze.site/run';
+  /// Coze 工作流 HTTP 地址。通过 dart-define `RECOGNITION_ENDPOINT` 或
+  /// `assets/recognition_runtime.json` 覆盖。
+  static const String endpoint = 'https://YOUR_WORKFLOW.coze.site/run';
 
   /// 若编译参数里显式传入空的 `RECOGNITION_ENDPOINT=`，`fromEnvironment` 会得到空串
   /// （不会回落到 [defaultValue]），此时仍使用 [endpoint]。
